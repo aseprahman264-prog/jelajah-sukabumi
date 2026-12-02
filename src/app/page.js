@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, Suspense } from 'react';
 import Link from 'next/link';
+import { useSearchParams } from 'next/navigation';
 import { Poppins } from 'next/font/google';
 import { supabase, formatViews, formatDateIndo } from '../../lib/supabase';
 import {
@@ -29,8 +30,9 @@ import {
   SlidersHorizontal,
   Menu,
   X,
-  ChevronDown,
-  Loader2
+  Loader2,
+  Compass,
+  Utensils
 } from 'lucide-react';
 
 const poppins = Poppins({
@@ -72,105 +74,71 @@ const HERO_SLIDES = [
   }
 ];
 
-const FLOATING_CATEGORIES = [
+const CATEGORY_STYLES = [
   {
-    id: 'Semua',
-    line1: 'Berita',
-    line2: 'Utama',
-    icon: Newspaper,
-    activeBg: 'bg-[#0B63E5]',
-    iconBox: 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/30 ring-2 ring-blue-100'
-  },
-  {
-    id: 'Wisata',
-    line1: 'Wisata',
-    line2: 'Sukabumi',
-    icon: Mountain,
     activeBg: 'bg-emerald-600',
-    iconBox: 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 ring-2 ring-emerald-100'
+    iconBox: 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 ring-2 ring-emerald-100',
+    badge: 'bg-emerald-600 text-white'
   },
   {
-    id: 'Budaya',
-    line1: 'Budaya',
-    line2: '& Tradisi',
-    icon: Landmark,
     activeBg: 'bg-orange-600',
-    iconBox: 'bg-orange-600 text-white shadow-md shadow-orange-600/30 ring-2 ring-orange-100'
+    iconBox: 'bg-orange-600 text-white shadow-md shadow-orange-600/30 ring-2 ring-orange-100',
+    badge: 'bg-orange-600 text-white'
   },
   {
-    id: 'Pendidikan',
-    line1: 'Pendidikan',
-    line2: '',
-    icon: GraduationCap,
     activeBg: 'bg-violet-600',
-    iconBox: 'bg-violet-600 text-white shadow-md shadow-violet-600/30 ring-2 ring-violet-100'
+    iconBox: 'bg-violet-600 text-white shadow-md shadow-violet-600/30 ring-2 ring-violet-100',
+    badge: 'bg-violet-600 text-white'
   },
   {
-    id: 'Olahraga',
-    line1: 'Olahraga',
-    line2: '',
-    icon: Trophy,
     activeBg: 'bg-rose-600',
-    iconBox: 'bg-rose-600 text-white shadow-md shadow-rose-600/30 ring-2 ring-rose-100'
+    iconBox: 'bg-rose-600 text-white shadow-md shadow-rose-600/30 ring-2 ring-rose-100',
+    badge: 'bg-rose-600 text-white'
   },
   {
-    id: 'Teknologi',
-    line1: 'Teknologi',
-    line2: '',
-    icon: Laptop,
     activeBg: 'bg-sky-600',
-    iconBox: 'bg-sky-600 text-white shadow-md shadow-sky-600/30 ring-2 ring-sky-100'
+    iconBox: 'bg-sky-600 text-white shadow-md shadow-sky-600/30 ring-2 ring-sky-100',
+    badge: 'bg-sky-600 text-white'
   },
   {
-    id: 'Ekonomi',
-    line1: 'Ekonomi',
-    line2: '',
-    icon: Handshake,
     activeBg: 'bg-amber-600',
-    iconBox: 'bg-amber-600 text-white shadow-md shadow-amber-600/30 ring-2 ring-amber-100'
+    iconBox: 'bg-amber-600 text-white shadow-md shadow-amber-600/30 ring-2 ring-amber-100',
+    badge: 'bg-amber-600 text-white'
   },
   {
-    id: 'Lainnya',
-    line1: 'Lainnya',
-    line2: '',
-    icon: LayoutGrid,
-    activeBg: 'bg-pink-600',
-    iconBox: 'bg-pink-600 text-white shadow-md shadow-pink-600/30 ring-2 ring-pink-100'
+    activeBg: 'bg-indigo-600',
+    iconBox: 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30 ring-2 ring-indigo-100',
+    badge: 'bg-indigo-600 text-white'
   }
 ];
 
-const TOP_NAV_ITEMS = [
-  { id: 'Semua', label: 'Beranda', isHome: true },
-  { id: 'Pemerintahan', label: 'Berita' },
-  { id: 'Wisata', label: 'Wisata' },
-  { id: 'Budaya', label: 'Budaya' },
-  { id: 'Pendidikan', label: 'Pendidikan' },
-  { id: 'Teknologi', label: 'Teknologi' },
-  { id: 'Olahraga', label: 'Olahraga' },
-  { id: 'Ekonomi', label: 'Lainnya', hasDropdown: true }
-];
+/** @param {string} name */
+const getCategoryVisual = (name, index = 0) => {
+  const lower = (name || '').toLowerCase();
+  let IconComp = Compass;
+
+  if (lower.includes('wisata') || lower.includes('alam')) IconComp = Mountain;
+  else if (lower.includes('budaya') || lower.includes('seni')) IconComp = Landmark;
+  else if (lower.includes('pendidikan') || lower.includes('sekolah')) IconComp = GraduationCap;
+  else if (lower.includes('olahraga') || lower.includes('sport')) IconComp = Trophy;
+  else if (lower.includes('teknologi') || lower.includes('digital')) IconComp = Laptop;
+  else if (lower.includes('ekonomi') || lower.includes('umkm')) IconComp = Handshake;
+  else if (lower.includes('kuliner') || lower.includes('makan')) IconComp = Utensils;
+  else if (lower.includes('berita') || lower.includes('pemerintah')) IconComp = Newspaper;
+  else IconComp = LayoutGrid;
+
+  const style = CATEGORY_STYLES[index % CATEGORY_STYLES.length];
+  return { IconComp, ...style };
+};
 
 /** @param {string} category */
 const getCategoryBadgeColor = (category) => {
-  switch (category) {
-    case 'Wisata':
-      return 'bg-emerald-600 text-white';
-    case 'Pemerintahan':
-    case 'Berita':
-      return 'bg-[#0B63E5] text-white';
-    case 'Budaya':
-      return 'bg-orange-600 text-white';
-    case 'Pendidikan':
-      return 'bg-violet-600 text-white';
-    case 'Olahraga':
-      return 'bg-rose-600 text-white';
-    case 'Teknologi':
-      return 'bg-sky-600 text-white';
-    case 'Ekonomi':
-      return 'bg-amber-600 text-white';
-    default:
-      return 'bg-pink-600 text-white';
+  if (!category) return 'bg-[#0B63E5] text-white';
+  let hash = 0;
+  for (let i = 0; i < category.length; i++) {
+    hash = category.charCodeAt(i) + ((hash << 5) - hash);
   }
+  return CATEGORY_STYLES[Math.abs(hash) % CATEGORY_STYLES.length].badge;
 };
 
 /** @param {{ darkMode: boolean }} props */
@@ -212,12 +180,17 @@ function JelajahSukabumiLogo({ darkMode }) {
   );
 }
 
-export default function HomePage() {
+function HomeContent() {
+  const searchParams = useSearchParams();
+  const initialCategoryFromUrl = searchParams?.get('kategori') || 'Semua';
+
   /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
   const [articles, setArticles] = useState([]);
+  /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
+  const [dbCategories, setDbCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
-  const [activeNav, setActiveNav] = useState('Semua');
+  const [activeNav, setActiveNav] = useState(initialCategoryFromUrl);
   const [searchQuery, setSearchQuery] = useState('');
   const [heroIndex, setHeroIndex] = useState(0);
   const [newsletterEmail, setNewsletterEmail] = useState('');
@@ -225,22 +198,54 @@ export default function HomePage() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    async function fetchArticles() {
-      setLoading(true);
-      const { data, error } = await supabase
-        .from('articles')
-        .select('*')
-        .eq('status', 'Published')
-        .order('created_at', { ascending: false });
+    const paramCat = searchParams?.get('kategori');
+    if (paramCat) {
+      setActiveNav(paramCat);
+    }
+  }, [searchParams]);
 
-      if (!error && data) {
-        setArticles(data);
+  useEffect(() => {
+    async function fetchData() {
+      setLoading(true);
+      const [articlesRes, categoriesRes] = await Promise.all([
+        supabase
+          .from('articles')
+          .select('*')
+          .eq('status', 'Published')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('categories')
+          .select('*')
+          .order('created_at', { ascending: true })
+      ]);
+
+      if (!articlesRes.error && articlesRes.data) {
+        setArticles(articlesRes.data);
+      }
+      if (!categoriesRes.error && categoriesRes.data) {
+        setDbCategories(categoriesRes.data);
       }
       setLoading(false);
     }
 
-    fetchArticles();
+    fetchData();
   }, []);
+
+  // Gabungkan tab "Semua" (Berita Utama) + kategori murni buatan Admin di DB
+  const dynamicCategories = [
+    {
+      id: 'Semua',
+      name: 'Berita Utama',
+      IconComp: Newspaper,
+      activeBg: 'bg-[#0B63E5]',
+      iconBox: 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/30 ring-2 ring-blue-100'
+    },
+    ...dbCategories.map((cat, idx) => ({
+      id: cat.name,
+      name: cat.name,
+      ...getCategoryVisual(cat.name, idx)
+    }))
+  ];
 
   const filteredArticles = articles.filter((art) => {
     const matchesSearch =
@@ -300,7 +305,7 @@ export default function HomePage() {
         darkMode ? 'bg-slate-950 text-slate-100' : 'bg-[#F4F7FB] text-slate-900'
       }`}
     >
-      {/* NAVBAR RESPONSIVE */}
+      {/* NAVBAR RESPONSIVE (100% KATEGORI DARI ADMIN DB) */}
       <header
         className={`sticky top-0 z-40 border-b transition-colors ${
           darkMode
@@ -327,15 +332,29 @@ export default function HomePage() {
             />
           </div>
 
-          {/* Menu Desktop */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5">
-            {TOP_NAV_ITEMS.map((item) => {
-              const isActive = activeNav === item.id;
+          {/* Menu Desktop Dinamis dari Database */}
+          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 overflow-x-auto max-w-2xl no-scrollbar">
+            <button
+              onClick={() => setActiveNav('Semua')}
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13.5px] font-semibold transition-all cursor-pointer shrink-0 ${
+                activeNav === 'Semua'
+                  ? 'bg-[#0B63E5] text-white shadow-sm shadow-blue-600/25'
+                  : darkMode
+                  ? 'text-slate-300 hover:text-white hover:bg-slate-800'
+                  : 'text-[#0F294A] hover:text-[#0B63E5] hover:bg-blue-50/70'
+              }`}
+            >
+              <Home className="w-3.5 h-3.5" />
+              <span>Beranda</span>
+            </button>
+
+            {dbCategories.map((cat) => {
+              const isActive = activeNav === cat.name;
               return (
                 <button
-                  key={item.label}
-                  onClick={() => setActiveNav(item.id)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13.5px] font-semibold transition-all cursor-pointer ${
+                  key={cat.id}
+                  onClick={() => setActiveNav(cat.name)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13.5px] font-semibold transition-all cursor-pointer shrink-0 ${
                     isActive
                       ? 'bg-[#0B63E5] text-white shadow-sm shadow-blue-600/25'
                       : darkMode
@@ -343,17 +362,15 @@ export default function HomePage() {
                       : 'text-[#0F294A] hover:text-[#0B63E5] hover:bg-blue-50/70'
                   }`}
                 >
-                  {item.isHome && <Home className="w-3.5 h-3.5" />}
-                  <span>{item.label}</span>
-                  {item.hasDropdown && <ChevronDown className="w-3.5 h-3.5 opacity-75" />}
+                  <span>{cat.name}</span>
                 </button>
               );
             })}
           </nav>
 
-          {/* Aksi Kanan (Mobile & Desktop) */}
+          {/* Aksi Kanan */}
           <div className="flex items-center gap-2 sm:gap-2.5">
-            <div className="relative hidden md:block w-48 lg:w-56">
+            <div className="relative hidden md:block w-48 lg:w-52">
               <input
                 type="text"
                 value={searchQuery}
@@ -408,7 +425,7 @@ export default function HomePage() {
           </div>
         </div>
 
-        {/* Drawer Menu Mobile */}
+        {/* Drawer Menu Mobile Dinamis */}
         {mobileMenuOpen && (
           <div
             className={`lg:hidden px-4 py-4 border-t space-y-3.5 shadow-lg ${
@@ -431,22 +448,37 @@ export default function HomePage() {
             </div>
 
             <div className="flex flex-wrap gap-2">
-              {TOP_NAV_ITEMS.map((item) => (
+              <button
+                onClick={() => {
+                  setActiveNav('Semua');
+                  setMobileMenuOpen(false);
+                }}
+                className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+                  activeNav === 'Semua'
+                    ? 'bg-[#0B63E5] text-white shadow-xs'
+                    : darkMode
+                    ? 'bg-slate-800 text-slate-300'
+                    : 'bg-slate-100 text-slate-700'
+                }`}
+              >
+                Beranda
+              </button>
+              {dbCategories.map((cat) => (
                 <button
-                  key={item.label}
+                  key={cat.id}
                   onClick={() => {
-                    setActiveNav(item.id);
+                    setActiveNav(cat.name);
                     setMobileMenuOpen(false);
                   }}
                   className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
-                    activeNav === item.id
+                    activeNav === cat.name
                       ? 'bg-[#0B63E5] text-white shadow-xs'
                       : darkMode
                       ? 'bg-slate-800 text-slate-300'
                       : 'bg-slate-100 text-slate-700'
                   }`}
                 >
-                  {item.label}
+                  {cat.name}
                 </button>
               ))}
             </div>
@@ -467,7 +499,7 @@ export default function HomePage() {
 
       {/* MAIN CONTENT */}
       <main className="flex-1">
-        {/* 1. HERO BANNER RESPONSIVE */}
+        {/* 1. HERO BANNER */}
         <section className="relative overflow-hidden bg-slate-900 rounded-b-[24px] sm:rounded-b-[36px] shadow-md">
           <div className="absolute inset-0 lg:w-[74%]">
             <img
@@ -525,7 +557,6 @@ export default function HomePage() {
               </div>
             </div>
 
-            {/* Dots Slide */}
             <div className="absolute bottom-10 sm:bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
               {HERO_SLIDES.map((_, idx) => (
                 <button
@@ -541,7 +572,6 @@ export default function HomePage() {
               ))}
             </div>
 
-            {/* Panah Kanan Kiri Desktop */}
             <div className="hidden sm:flex items-center gap-2.5 absolute bottom-12 right-6 lg:right-8 z-20">
               <button
                 onClick={() =>
@@ -565,23 +595,23 @@ export default function HomePage() {
           </div>
         </section>
 
-        {/* 2. BAR 8 KATEGORI MENGAMBANG (HORIZONTAL SWIPE DI HP, 8 KOLOM DI DESKTOP) */}
+        {/* 2. BAR KATEGORI MENGAMBANG (100% DINAMIS DARI DATABASE ADMIN) */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 sm:-mt-10 relative z-20">
           <div
-            className={`rounded-2xl shadow-[0_12px_32px_rgba(15,23,42,0.09)] border p-2 flex lg:grid lg:grid-cols-8 gap-1.5 overflow-x-auto no-scrollbar ${
+            className={`rounded-2xl shadow-[0_12px_32px_rgba(15,23,42,0.09)] border p-2 flex items-center gap-2 overflow-x-auto no-scrollbar ${
               darkMode
                 ? 'bg-slate-900 border-slate-800'
                 : 'bg-white border-slate-100'
             }`}
           >
-            {FLOATING_CATEGORIES.map((cat) => {
-              const IconComp = cat.icon;
+            {dynamicCategories.map((cat) => {
+              const IconComp = cat.IconComp;
               const isSelected = activeNav === cat.id;
               return (
                 <button
                   key={cat.id}
                   onClick={() => setActiveNav(cat.id)}
-                  className={`flex items-center justify-start lg:justify-center gap-2.5 px-3 py-2 sm:px-2.5 sm:py-2.5 rounded-xl transition-all cursor-pointer group shrink-0 min-w-[126px] lg:min-w-0 ${
+                  className={`flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl transition-all cursor-pointer group shrink-0 flex-1 min-w-[140px] ${
                     isSelected
                       ? `${cat.activeBg} text-white shadow-md`
                       : darkMode
@@ -600,14 +630,9 @@ export default function HomePage() {
                     <IconComp className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2] relative z-10" />
                   </div>
                   <div className="text-left leading-[1.2]">
-                    <span className="block text-[11.5px] sm:text-[12px] font-extrabold whitespace-nowrap">
-                      {cat.line1}
+                    <span className="block text-[12px] sm:text-[12.5px] font-extrabold whitespace-nowrap">
+                      {cat.name}
                     </span>
-                    {cat.line2 && (
-                      <span className="block text-[11.5px] sm:text-[12px] font-extrabold whitespace-nowrap">
-                        {cat.line2}
-                      </span>
-                    )}
                   </div>
                 </button>
               );
@@ -620,7 +645,6 @@ export default function HomePage() {
           id="berita-section"
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-7 pb-10"
         >
-          {/* Indikator Filter Aktif */}
           {(activeNav !== 'Semua' || searchQuery) && (
             <div className="mb-5 flex items-center justify-between gap-2 bg-blue-50 border border-blue-200 px-3.5 py-2.5 rounded-xl text-slate-900">
               <p className="text-xs font-semibold truncate">
@@ -629,7 +653,7 @@ export default function HomePage() {
                 {searchQuery && (
                   <>
                     {' '}
-                    • Cari: <span className="font-bold">"{searchQuery}"</span>
+                    • Cari: <span className="font-bold">&ldquo;{searchQuery}&rdquo;</span>
                   </>
                 )}
               </p>
@@ -680,10 +704,7 @@ export default function HomePage() {
                     className="relative w-full h-[300px] sm:h-[400px] lg:h-[440px] rounded-2xl overflow-hidden shadow-md group bg-slate-900 block"
                   >
                     <img
-                      src={
-                        mainFeaturedArticle.image_url ||
-                        'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1200&q=80'
-                      }
+                      src={mainFeaturedArticle.image_url}
                       alt={mainFeaturedArticle.title}
                       className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
                     />
@@ -740,10 +761,7 @@ export default function HomePage() {
                   >
                     <div className="w-[96px] h-[86px] sm:w-[125px] sm:h-[105px] rounded-xl overflow-hidden shrink-0 bg-slate-200">
                       <img
-                        src={
-                          item.image_url ||
-                          'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=900&q=80'
-                        }
+                        src={item.image_url}
                         alt={item.title}
                         className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
                       />
@@ -813,10 +831,7 @@ export default function HomePage() {
                           {idx + 1}
                         </span>
                         <img
-                          src={
-                            pop.image_url ||
-                            'https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?auto=format&fit=crop&w=900&q=80'
-                          }
+                          src={pop.image_url}
                           alt={pop.title}
                           className="w-14 h-11 rounded-lg object-cover shrink-0 bg-slate-200"
                         />
@@ -980,7 +995,11 @@ export default function HomePage() {
             </div>
 
             <button
-              onClick={() => setActiveNav('Wisata')}
+              onClick={() => {
+                if (dbCategories.length > 0) {
+                  setActiveNav(dbCategories[0].name);
+                }
+              }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-[#0F294A] font-extrabold text-xs sm:text-sm shadow transition-all cursor-pointer z-10 shrink-0"
             >
               <span>Jelajahi Sekarang</span>
@@ -990,5 +1009,19 @@ export default function HomePage() {
         </section>
       </main>
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="min-h-screen bg-[#F4F7FB] flex items-center justify-center text-xs font-bold text-slate-500">
+          Memuat portal Jelajah Sukabumi...
+        </div>
+      }
+    >
+      <HomeContent />
+    </Suspense>
   );
 }

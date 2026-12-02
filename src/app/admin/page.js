@@ -32,7 +32,9 @@ import {
   Sparkles,
   CheckCircle2,
   X,
-  Plus
+  Plus,
+  Tags,
+  MessageSquare
 } from 'lucide-react';
 
 const poppins = Poppins({
@@ -41,38 +43,27 @@ const poppins = Poppins({
   display: 'swap'
 });
 
-const DEFAULT_CATEGORIES = [
-  'Wisata',
-  'Pemerintahan',
-  'Pendidikan',
-  'Olahraga',
-  'Budaya',
-  'Teknologi',
-  'Ekonomi'
+// Warna badge dinamis otomatis berdasarkan nama kategori apa pun yang dibuat admin
+const BADGE_PALETTE = [
+  'bg-[#0B63E5] text-white',
+  'bg-emerald-600 text-white',
+  'bg-orange-600 text-white',
+  'bg-violet-600 text-white',
+  'bg-rose-600 text-white',
+  'bg-sky-600 text-white',
+  'bg-amber-600 text-white',
+  'bg-teal-600 text-white',
+  'bg-indigo-600 text-white'
 ];
 
-// Warna badge solid unik per kategori (senada dengan halaman publik)
 /** @param {string} category */
 const getCategoryBadgeColor = (category) => {
-  switch (category) {
-    case 'Wisata':
-      return 'bg-emerald-600 text-white';
-    case 'Pemerintahan':
-    case 'Berita':
-      return 'bg-[#0B63E5] text-white';
-    case 'Budaya':
-      return 'bg-orange-600 text-white';
-    case 'Pendidikan':
-      return 'bg-violet-600 text-white';
-    case 'Olahraga':
-      return 'bg-rose-600 text-white';
-    case 'Teknologi':
-      return 'bg-sky-600 text-white';
-    case 'Ekonomi':
-      return 'bg-amber-600 text-white';
-    default:
-      return 'bg-indigo-600 text-white';
+  if (!category) return BADGE_PALETTE[0];
+  let hash = 0;
+  for (let i = 0; i < category.length; i++) {
+    hash = category.charCodeAt(i) + ((hash << 5) - hash);
   }
+  return BADGE_PALETTE[Math.abs(hash) % BADGE_PALETTE.length];
 };
 
 function BrandLogo({ light = false }) {
@@ -126,12 +117,16 @@ export default function AdminPage() {
   const [authError, setAuthError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
-  // Data Artikel & Kategori Dinamis
+  // Data Artikel, Kategori (100% dari DB), dan Komentar
   /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
   const [articles, setArticles] = useState([]);
-  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
-  const [newCategoryInput, setNewCategoryInput] = useState('');
-  const [addingCategory, setAddingCategory] = useState(false);
+  /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
+  const [dbCategories, setDbCategories] = useState([]);
+  /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
+  const [comments, setComments] = useState([]);
+
+  const [newCategoryName, setNewCategoryName] = useState('');
+  const [savingCategory, setSavingCategory] = useState(false);
 
   const [loadingArticles, setLoadingArticles] = useState(false);
   const [adminTab, setAdminTab] = useState('dashboard');
@@ -147,7 +142,7 @@ export default function AdminPage() {
 
   const [formData, setFormData] = useState({
     title: '',
-    category: 'Wisata',
+    category: '',
     location: 'Sukabumi, Jawa Barat',
     author: 'Redaksi Sukabumi',
     excerpt: '',
@@ -163,8 +158,7 @@ export default function AdminPage() {
       setSession(session);
       setAuthLoading(false);
       if (session) {
-        fetchArticles();
-        fetchCategories();
+        fetchAllData();
       }
     });
 
@@ -173,8 +167,7 @@ export default function AdminPage() {
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
       if (session) {
-        fetchArticles();
-        fetchCategories();
+        fetchAllData();
       }
     });
 
@@ -186,6 +179,10 @@ export default function AdminPage() {
     setMessage(text);
     setTimeout(() => setMessage(''), 3500);
   };
+
+  async function fetchAllData() {
+    await Promise.all([fetchArticles(), fetchCategories(), fetchComments()]);
+  }
 
   async function fetchArticles() {
     setLoadingArticles(true);
@@ -203,55 +200,68 @@ export default function AdminPage() {
   async function fetchCategories() {
     const { data, error } = await supabase
       .from('categories')
-      .select('name')
+      .select('*')
       .order('created_at', { ascending: true });
 
-    if (!error && data && data.length > 0) {
-      setCategories(data.map((item) => item.name));
+    if (!error && data) {
+      setDbCategories(data);
     }
   }
 
-  const handleAddCategory = async () => {
-    const trimmed = newCategoryInput.trim();
+  async function fetchComments() {
+    const { data, error } = await supabase
+      .from('comments')
+      .select('*, articles(title, slug)')
+      .order('created_at', { ascending: false });
+
+    if (!error && data) {
+      setComments(data);
+    }
+  }
+
+  // Tambah Kategori Murni ke Database
+  /** @param {React.FormEvent} e */
+  const handleCreateCategory = async (e) => {
+    e.preventDefault();
+    const trimmed = newCategoryName.trim();
     if (!trimmed) return;
 
-    if (categories.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
-      showNotification(`Kategori "${trimmed}" sudah ada!`);
+    if (dbCategories.some((c) => c.name.toLowerCase() === trimmed.toLowerCase())) {
+      showNotification(`Kategori "${trimmed}" sudah terdaftar!`);
       return;
     }
 
-    setAddingCategory(true);
+    setSavingCategory(true);
     const { error } = await supabase.from('categories').insert([{ name: trimmed }]);
 
     if (!error) {
-      setNewCategoryInput('');
+      setNewCategoryName('');
       await fetchCategories();
-      setFormData((prev) => ({ ...prev, category: trimmed }));
-      showNotification(`Kategori "${trimmed}" berhasil ditambahkan!`);
+      showNotification(`Kategori "${trimmed}" berhasil ditambahkan ke database!`);
     } else {
-      // Fallback jika tabel categories belum dibuat di Supabase
-      setCategories((prev) => [...prev, trimmed]);
-      setFormData((prev) => ({ ...prev, category: trimmed }));
-      setNewCategoryInput('');
-      showNotification(`Kategori "${trimmed}" ditambahkan!`);
+      showNotification(`Gagal menambah kategori: ${error.message}`);
     }
-    setAddingCategory(false);
+    setSavingCategory(false);
   };
 
-  /** @param {string} catName */
-  const handleDeleteCategory = async (catName) => {
-    if (categories.length <= 1) {
-      showNotification('Minimal harus ada 1 kategori aktif.');
-      return;
+  /** @param {string} id @param {string} name */
+  const handleRemoveCategory = async (id, name) => {
+    const { error } = await supabase.from('categories').delete().eq('id', id);
+    if (!error) {
+      await fetchCategories();
+      showNotification(`Kategori "${name}" berhasil dihapus.`);
+    } else {
+      showNotification(`Gagal menghapus: ${error.message}`);
     }
+  };
 
-    await supabase.from('categories').delete().eq('name', catName);
-    const updated = categories.filter((c) => c !== catName);
-    setCategories(updated);
-    if (formData.category === catName) {
-      setFormData((prev) => ({ ...prev, category: updated[0] }));
+  /** @param {string} id */
+  const handleDeleteComment = async (id) => {
+    const { error } = await supabase.from('comments').delete().eq('id', id);
+    if (!error) {
+      await fetchComments();
+      showNotification('Komentar berhasil dihapus.');
     }
-    showNotification(`Kategori "${catName}" dihapus.`);
   };
 
   /** @param {React.FormEvent} e */
@@ -312,10 +322,16 @@ export default function AdminPage() {
   };
 
   const handleStartCreate = () => {
+    if (dbCategories.length === 0) {
+      showNotification('Buat minimal 1 kategori dulu di menu Kelola Kategori!');
+      setAdminTab('categories');
+      return;
+    }
+
     setEditingArticle(null);
     setFormData({
       title: '',
-      category: categories[0] || 'Wisata',
+      category: dbCategories[0].name,
       location: 'Sukabumi, Jawa Barat',
       author: 'Redaksi Sukabumi',
       excerpt: '',
@@ -333,7 +349,7 @@ export default function AdminPage() {
     setEditingArticle(art);
     setFormData({
       title: art.title,
-      category: art.category,
+      category: art.category || dbCategories[0]?.name || '',
       location: art.location || 'Sukabumi, Jawa Barat',
       author: art.author || 'Redaksi Sukabumi',
       excerpt: art.excerpt || '',
@@ -349,6 +365,10 @@ export default function AdminPage() {
   /** @param {React.FormEvent} e */
   const handleSaveArticle = async (e) => {
     e.preventDefault();
+    if (!formData.category) {
+      showNotification('Pilih kategori berita terlebih dahulu!');
+      return;
+    }
     if (!formData.image_url.trim()) {
       showNotification('Silakan unggah atau masukkan foto sampul berita terlebih dahulu!');
       return;
@@ -391,7 +411,7 @@ export default function AdminPage() {
         {
           ...payload,
           slug: generateSlug(formData.title),
-          views_count: 1
+          views_count: 0
         }
       ]);
 
@@ -434,7 +454,7 @@ export default function AdminPage() {
     total: articles.length,
     published: articles.filter((a) => a.status === 'Published').length,
     totalViews: articles.reduce((sum, a) => sum + (a.views_count || 0), 0),
-    featuredCount: articles.filter((a) => a.featured).length
+    categoriesCount: dbCategories.length
   };
 
   if (authLoading) {
@@ -453,7 +473,6 @@ export default function AdminPage() {
     return (
       <div className={`${poppins.className} min-h-screen bg-[#EEF3FA] flex items-center justify-center p-4 sm:p-6`}>
         <div className="max-w-4xl w-full bg-white rounded-[32px] overflow-hidden shadow-[0_20px_50px_rgba(15,41,74,0.12)] border border-slate-200/80 grid grid-cols-1 lg:grid-cols-12">
-          {/* Kiri: Visual Branding Sukabumi */}
           <div className="lg:col-span-5 relative bg-[#0B4F9F] text-white p-8 flex flex-col justify-between overflow-hidden min-h-[240px]">
             <img
               src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=80"
@@ -484,7 +503,6 @@ export default function AdminPage() {
             </div>
           </div>
 
-          {/* Kanan: Form Login */}
           <div className="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-center">
             <div className="mb-6">
               <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#0B63E5] border border-blue-100 flex items-center justify-center mb-4">
@@ -620,7 +638,6 @@ export default function AdminPage() {
       {/* SIDEBAR KIRI MEWAH */}
       <aside className="w-full lg:w-72 bg-white border-b lg:border-b-0 lg:border-r border-slate-200/90 p-5 shrink-0 flex flex-col justify-between">
         <div>
-          {/* Logo Header */}
           <div className="flex items-center justify-between pb-5 mb-5 border-b border-slate-100">
             <BrandLogo />
             <span className="px-2.5 py-1 rounded-full bg-blue-50 text-[#0B63E5] text-[10px] font-extrabold uppercase tracking-wider">
@@ -628,7 +645,6 @@ export default function AdminPage() {
             </span>
           </div>
 
-          {/* Kartu Profil Admin */}
           <div className="mb-6 p-3.5 rounded-2xl bg-[#F4F7FB] border border-slate-200/70 flex items-center gap-3">
             <div className="w-10 h-10 rounded-xl bg-[#0B63E5] text-white font-black flex items-center justify-center text-sm shrink-0 shadow-sm">
               {session.user.email?.charAt(0).toUpperCase() || 'A'}
@@ -643,7 +659,6 @@ export default function AdminPage() {
             </div>
           </div>
 
-          {/* Menu Navigasi */}
           <p className="px-3 mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
             Menu Utama
           </p>
@@ -659,6 +674,29 @@ export default function AdminPage() {
               <span className="flex items-center gap-2.5">
                 <LayoutDashboard className="w-4 h-4" />
                 Dashboard Ringkasan
+              </span>
+            </button>
+
+            <button
+              onClick={() => setAdminTab('categories')}
+              className={`flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl text-[13.5px] font-bold transition-all whitespace-nowrap cursor-pointer ${
+                adminTab === 'categories'
+                  ? 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <Tags className="w-4 h-4" />
+                Kelola Kategori
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                  adminTab === 'categories'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-200/80 text-slate-700'
+                }`}
+              >
+                {dbCategories.length}
               </span>
             </button>
 
@@ -686,6 +724,29 @@ export default function AdminPage() {
             </button>
 
             <button
+              onClick={() => setAdminTab('comments')}
+              className={`flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl text-[13.5px] font-bold transition-all whitespace-nowrap cursor-pointer ${
+                adminTab === 'comments'
+                  ? 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <MessageSquare className="w-4 h-4" />
+                Komentar Pembaca
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                  adminTab === 'comments'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-200/80 text-slate-700'
+                }`}
+              >
+                {comments.length}
+              </span>
+            </button>
+
+            <button
               onClick={handleStartCreate}
               className={`flex items-center gap-2.5 px-3.5 py-3 rounded-xl text-[13.5px] font-bold transition-all whitespace-nowrap cursor-pointer ${
                 adminTab === 'form'
@@ -699,7 +760,6 @@ export default function AdminPage() {
           </nav>
         </div>
 
-        {/* Footer Sidebar */}
         <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
           <Link
             href="/"
@@ -720,12 +780,9 @@ export default function AdminPage() {
 
       {/* KONTEN UTAMA KANAN */}
       <main className="flex-1 p-4 sm:p-8 max-w-6xl">
-        {/* =================================================================
-            TAB 1: DASHBOARD RINGKASAN
-           ================================================================= */}
+        {/* TAB 1: DASHBOARD RINGKASAN */}
         {adminTab === 'dashboard' && (
           <div className="space-y-6">
-            {/* Top Banner Sambutan */}
             <div className="rounded-3xl bg-[#0B4F9F] text-white p-6 sm:p-7 relative overflow-hidden shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
               <div className="relative z-10">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-[#FACC15] text-[11px] font-bold mb-2">
@@ -736,7 +793,7 @@ export default function AdminPage() {
                   Selamat Datang di Dashboard CMS
                 </h1>
                 <p className="text-xs sm:text-sm text-blue-100 mt-1">
-                  Pantau statistik pembaca dan kelola berita terbaru Sukabumi dalam satu tempat.
+                  Kelola kategori, pantau pembaca real-time, dan terbitkan berita terbaru Sukabumi.
                 </p>
               </div>
               <button
@@ -748,7 +805,7 @@ export default function AdminPage() {
               </button>
             </div>
 
-            {/* 4 Kartu Statistik Berwarna */}
+            {/* 4 Kartu Statistik */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
               <div className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-xs flex items-center gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-[#0B63E5] text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-600/20">
@@ -780,7 +837,7 @@ export default function AdminPage() {
                 </div>
                 <div>
                   <span className="text-[11px] font-bold uppercase text-slate-400">
-                    Total Pembaca
+                    Pembaca Real-Time
                   </span>
                   <p className="text-2xl font-black text-[#0F294A]">
                     {formatViews(adminStats.totalViews)}
@@ -790,20 +847,20 @@ export default function AdminPage() {
 
               <div className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-xs flex items-center gap-4">
                 <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">
-                  <Star className="w-6 h-6 fill-white" />
+                  <Tags className="w-6 h-6" />
                 </div>
                 <div>
                   <span className="text-[11px] font-bold uppercase text-slate-400">
-                    Berita Utama
+                    Kategori Aktif
                   </span>
                   <p className="text-2xl font-black text-[#0F294A]">
-                    {adminStats.featuredCount}
+                    {adminStats.categoriesCount}
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Daftar Artikel Terbaru di Dashboard */}
+            {/* Daftar Publikasi Terbaru */}
             <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
               <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
                 <div>
@@ -832,7 +889,7 @@ export default function AdminPage() {
                     Belum ada berita di database
                   </p>
                   <p className="text-xs text-slate-400 mt-1 mb-4">
-                    Mulai tulis artikel wisata atau berita pertama Sukabumi sekarang.
+                    Buat kategori dulu lalu mulai terbitkan artikel pertama Sukabumi.
                   </p>
                   <button
                     onClick={handleStartCreate}
@@ -850,10 +907,7 @@ export default function AdminPage() {
                     >
                       <div className="flex items-center gap-3.5 min-w-0">
                         <img
-                          src={
-                            art.image_url ||
-                            'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=80'
-                          }
+                          src={art.image_url}
                           alt={art.title}
                           className="w-14 h-12 rounded-xl object-cover shrink-0 bg-slate-200"
                         />
@@ -905,9 +959,102 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================
-            TAB 2: KELOLA SEMUA BERITA
-           ================================================================= */}
+        {/* TAB KHUSUS: KELOLA KATEGORI (100% DATABASE) */}
+        {adminTab === 'categories' && (
+          <div className="space-y-6">
+            <div>
+              <h1 className="text-2xl font-black text-[#0F294A]">
+                Kelola Kategori Portal
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Semua kategori di bawah ini tersimpan di database Supabase dan otomatis tampil di form berita serta halaman utama website.
+              </p>
+            </div>
+
+            {/* Form Buat Kategori Baru */}
+            <form
+              onSubmit={handleCreateCategory}
+              className="p-6 rounded-3xl bg-white border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3 items-stretch sm:items-end"
+            >
+              <div className="flex-1">
+                <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+                  Nama Kategori Baru
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={newCategoryName}
+                  onChange={(e) => setNewCategoryName(e.target.value)}
+                  placeholder="Contoh: Wisata Alam, Kuliner, Pemerintahan, Olahraga..."
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm font-semibold outline-none focus:border-[#0B63E5]"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={savingCategory || !newCategoryName.trim()}
+                className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#0B63E5] hover:bg-blue-700 disabled:opacity-50 text-white text-sm font-extrabold shadow-md cursor-pointer shrink-0"
+              >
+                <Plus className="w-4 h-4 stroke-[2.5]" />
+                {savingCategory ? 'Menyimpan...' : 'Tambah Kategori'}
+              </button>
+            </form>
+
+            {/* Daftar Kategori dari Database */}
+            <div className="rounded-3xl bg-white border border-slate-200/80 shadow-xs p-6">
+              <h2 className="text-sm font-extrabold text-[#0F294A] mb-4">
+                Daftar Kategori Aktif di Database ({dbCategories.length})
+              </h2>
+
+              {dbCategories.length === 0 ? (
+                <div className="py-10 text-center border-2 border-dashed border-slate-200 rounded-2xl">
+                  <Tags className="w-8 h-8 text-slate-300 mx-auto mb-2" />
+                  <p className="text-sm font-bold text-slate-700">
+                    Belum Ada Kategori di Database
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Silakan tambahkan kategori pertama Anda menggunakan form di atas.
+                  </p>
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
+                  {dbCategories.map((cat) => {
+                    const countInCat = articles.filter((a) => a.category === cat.name).length;
+                    return (
+                      <div
+                        key={cat.id}
+                        className="p-4 rounded-2xl border border-slate-200/90 bg-slate-50/60 flex items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <span
+                            className={`inline-block px-3 py-1 rounded-full text-xs font-extrabold ${getCategoryBadgeColor(
+                              cat.name
+                            )}`}
+                          >
+                            {cat.name}
+                          </span>
+                          <p className="text-[11px] text-slate-500 mt-1.5 font-medium">
+                            {countInCat} artikel menggunakan kategori ini
+                          </p>
+                        </div>
+
+                        <button
+                          type="button"
+                          onClick={() => handleRemoveCategory(cat.id, cat.name)}
+                          title={`Hapus kategori ${cat.name}`}
+                          className="p-2 rounded-xl bg-white border border-slate-200 text-slate-400 hover:text-rose-600 hover:border-rose-200 transition cursor-pointer shrink-0"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 2: KELOLA SEMUA BERITA */}
         {adminTab === 'list' && (
           <div className="space-y-5">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -928,7 +1075,6 @@ export default function AdminPage() {
               </button>
             </div>
 
-            {/* Filter & Pencarian */}
             <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3">
               <div className="flex items-center gap-2.5 flex-1 px-3.5 py-2 rounded-xl bg-[#F4F7FB] border border-slate-200/70">
                 <Search className="w-4 h-4 text-slate-400" />
@@ -946,15 +1092,14 @@ export default function AdminPage() {
                 className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white outline-none"
               >
                 <option value="Semua">Semua Kategori</option>
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
+                {dbCategories.map((cat) => (
+                  <option key={cat.id} value={cat.name}>
+                    {cat.name}
                   </option>
                 ))}
               </select>
             </div>
 
-            {/* Tabel Artikel */}
             <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-x-auto">
               {loadingArticles ? (
                 <div className="p-12 text-center text-sm text-slate-500">
@@ -986,10 +1131,7 @@ export default function AdminPage() {
                           <td className="py-3.5 px-5 max-w-sm">
                             <div className="flex items-center gap-3">
                               <img
-                                src={
-                                  art.image_url ||
-                                  'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=80'
-                                }
+                                src={art.image_url}
                                 alt={art.title}
                                 className="w-14 h-11 rounded-xl object-cover shrink-0 bg-slate-200"
                               />
@@ -1079,9 +1221,62 @@ export default function AdminPage() {
           </div>
         )}
 
-        {/* =================================================================
-            TAB 3: EDITOR BERITA 2-KOLOM + LIVE PREVIEW FOTO SAMPUL
-           ================================================================= */}
+        {/* TAB KOMENTAR PEMBACA */}
+        {adminTab === 'comments' && (
+          <div className="space-y-5">
+            <div>
+              <h1 className="text-2xl font-black text-[#0F294A]">
+                Komentar Pengunjung ({comments.length})
+              </h1>
+              <p className="text-xs text-slate-500 mt-0.5">
+                Pantau diskusi pembaca dan hapus komentar yang tidak pantas.
+              </p>
+            </div>
+
+            <div className="rounded-3xl bg-white border border-slate-200/80 shadow-xs divide-y divide-slate-100">
+              {comments.length === 0 ? (
+                <div className="p-12 text-center text-xs text-slate-400">
+                  Belum ada komentar pembaca pada artikel mana pun.
+                </div>
+              ) : (
+                comments.map((c) => (
+                  <div key={c.id} className="p-5 flex items-start justify-between gap-4">
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2 mb-1">
+                        <span className="text-xs font-extrabold text-[#0F294A]">
+                          {c.author_name}
+                        </span>
+                        <span className="text-[11px] text-slate-400">
+                          • {formatDateIndo(c.created_at)}
+                        </span>
+                        {c.articles?.title && (
+                          <Link
+                            href={`/berita/${c.articles.slug}`}
+                            className="text-[11px] font-bold text-[#0B63E5] hover:underline"
+                          >
+                            di &ldquo;{c.articles.title}&rdquo;
+                          </Link>
+                        )}
+                      </div>
+                      <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                        {c.content}
+                      </p>
+                    </div>
+                    <button
+                      onClick={() => handleDeleteComment(c.id)}
+                      className="p-2 rounded-xl bg-rose-50 text-rose-600 hover:bg-rose-600 hover:text-white transition cursor-pointer shrink-0"
+                      title="Hapus Komentar"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: EDITOR BERITA 2-KOLOM + LIVE PREVIEW FOTO SAMPUL */}
         {adminTab === 'form' && (
           <div className="space-y-5">
             <div className="flex items-center justify-between">
@@ -1106,7 +1301,6 @@ export default function AdminPage() {
               onSubmit={handleSaveArticle}
               className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
             >
-              {/* Kolom Kiri (7 Cols): Judul, Ringkasan & Isi Naskah */}
               <div className="lg:col-span-7 p-6 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-5">
                 <div>
                   <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
@@ -1140,7 +1334,7 @@ export default function AdminPage() {
                     Isi Artikel Lengkap *
                   </label>
                   <textarea
-                    rows={11}
+                    rows={12}
                     required
                     value={formData.content}
                     onChange={(e) => setFormData({ ...formData, content: e.target.value })}
@@ -1150,9 +1344,7 @@ export default function AdminPage() {
                 </div>
               </div>
 
-              {/* Kolom Kanan (5 Cols): Preview Foto, Kategori & Publikasi */}
               <div className="lg:col-span-5 space-y-5">
-                {/* Kartu Upload & Preview Foto Manual */}
                 <div className="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3.5">
                   <div className="flex items-center justify-between">
                     <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
@@ -1176,13 +1368,15 @@ export default function AdminPage() {
                         alt="Preview Sampul"
                         className="w-full h-full object-cover"
                       />
-                      <span
-                        className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold shadow ${getCategoryBadgeColor(
-                          formData.category
-                        )}`}
-                      >
-                        {formData.category}
-                      </span>
+                      {formData.category && (
+                        <span
+                          className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold shadow ${getCategoryBadgeColor(
+                            formData.category
+                          )}`}
+                        >
+                          {formData.category}
+                        </span>
+                      )}
                       <label className="absolute bottom-3 right-3 px-3 py-1.5 rounded-xl bg-slate-950/75 hover:bg-slate-950 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer backdrop-blur-xs">
                         <Upload className="w-3.5 h-3.5" />
                         Ganti Foto
@@ -1238,21 +1432,35 @@ export default function AdminPage() {
                 <div className="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
-                        Kategori
-                      </label>
+                      <div className="flex items-center justify-between mb-1">
+                        <label className="block text-[11px] font-extrabold uppercase text-slate-600">
+                          Kategori
+                        </label>
+                        <button
+                          type="button"
+                          onClick={() => setAdminTab('categories')}
+                          className="text-[10px] font-bold text-[#0B63E5] hover:underline cursor-pointer"
+                        >
+                          + Kelola
+                        </button>
+                      </div>
                       <select
+                        required
                         value={formData.category}
                         onChange={(e) =>
                           setFormData({ ...formData, category: e.target.value })
                         }
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-white outline-none"
                       >
-                        {categories.map((cat) => (
-                          <option key={cat} value={cat}>
-                            {cat}
-                          </option>
-                        ))}
+                        {dbCategories.length === 0 ? (
+                          <option value="">Belum ada kategori</option>
+                        ) : (
+                          dbCategories.map((cat) => (
+                            <option key={cat.id} value={cat.name}>
+                              {cat.name}
+                            </option>
+                          ))
+                        )}
                       </select>
                     </div>
 
@@ -1270,55 +1478,6 @@ export default function AdminPage() {
                         <option value="Published">Published (Tayang)</option>
                         <option value="Draft">Draft (Simpan Dulu)</option>
                       </select>
-                    </div>
-                  </div>
-
-                  {/* Kelola Kategori Dinamis (Tambah / Hapus Rubrik) */}
-                  <div className="p-3.5 rounded-2xl bg-[#F4F7FB] border border-slate-200/70 space-y-2.5">
-                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
-                      Kelola Kategori (Tampil di Beranda)
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        value={newCategoryInput}
-                        onChange={(e) => setNewCategoryInput(e.target.value)}
-                        onKeyDown={(e) => {
-                          if (e.key === 'Enter') {
-                            e.preventDefault();
-                            handleAddCategory();
-                          }
-                        }}
-                        placeholder="Nama kategori baru..."
-                        className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-[#0B63E5]"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddCategory}
-                        disabled={addingCategory || !newCategoryInput.trim()}
-                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#0B63E5] hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer shrink-0"
-                      >
-                        <Plus className="w-3.5 h-3.5" />
-                        Tambah
-                      </button>
-                    </div>
-                    <div className="flex flex-wrap gap-1.5 pt-0.5">
-                      {categories.map((cat) => (
-                        <span
-                          key={cat}
-                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700"
-                        >
-                          {cat}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCategory(cat)}
-                            title={`Hapus ${cat}`}
-                            className="text-slate-400 hover:text-rose-600 font-bold ml-0.5 cursor-pointer"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
                     </div>
                   </div>
 
