@@ -1,134 +1,174 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Poppins } from 'next/font/google';
-import { createClient } from '@supabase/supabase-js';
+import {
+  supabase,
+  formatViews,
+  formatDateIndo,
+  generateSlug
+} from '../../../lib/supabase';
 import {
   LayoutDashboard,
-  Plus,
-  Search,
+  FileText,
+  PlusCircle,
   Edit3,
   Trash2,
   Eye,
-  Upload,
-  Link as LinkIcon,
-  Image as ImageIcon,
-  X,
+  EyeOff,
+  Search,
+  Globe,
   Check,
   LogOut,
-  MapPin,
-  User,
+  Lock,
+  Upload,
+  Loader2,
+  ArrowLeft,
   Star,
   Flame,
-  Newspaper,
-  Tag,
-  ExternalLink,
-  Loader2,
-  FileText,
+  TrendingUp,
+  MapPin,
+  Calendar,
+  Image as ImageIcon,
   Sparkles,
+  CheckCircle2,
+  X
 } from 'lucide-react';
 
 const poppins = Poppins({
   subsets: ['latin'],
-  weight: ['400', '500', '600', '700', '800'],
+  weight: ['400', '500', '600', '700', '800', '900'],
+  display: 'swap'
 });
 
-const supabase = createClient(
-  process.env.NEXT_PUBLIC_SUPABASE_URL,
-  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY
-);
+// Warna badge solid unik per kategori (senada dengan halaman publik)
+/** @param {string} category */
+const getCategoryBadgeColor = (category) => {
+  switch (category) {
+    case 'Wisata':
+      return 'bg-emerald-600 text-white';
+    case 'Pemerintahan':
+    case 'Berita':
+      return 'bg-[#0B63E5] text-white';
+    case 'Budaya':
+      return 'bg-orange-600 text-white';
+    case 'Pendidikan':
+      return 'bg-violet-600 text-white';
+    case 'Olahraga':
+      return 'bg-rose-600 text-white';
+    case 'Teknologi':
+      return 'bg-sky-600 text-white';
+    case 'Ekonomi':
+      return 'bg-amber-600 text-white';
+    default:
+      return 'bg-pink-600 text-white';
+  }
+};
 
-const DEFAULT_CATEGORIES = [
-  'Berita Utama',
-  'Wisata & Alam',
-  'Kuliner',
-  'Budaya & Seni',
-  'Ekonomi & UMKM',
-  'Pemerintahan',
-  'Olahraga',
-  'Teknologi',
-];
+function BrandLogo({ light = false }) {
+  return (
+    <div className="flex items-center gap-2.5 select-none">
+      <svg width="46" height="32" viewBox="0 0 64 42" fill="none" className="shrink-0">
+        <path
+          d="M6 27L21 8L30 20L37 12L51 27H6Z"
+          fill={light ? '#FFFFFF' : '#0B57D0'}
+        />
+        <path
+          d="M21 8L16.5 14L20 15.5L22.5 13L25 15L21 8Z"
+          fill="#E0F2FE"
+        />
+        <path
+          d="M4 32.5C16 25.5 31 25.5 46 29.5C53 31.2 58 30.5 61 28.5C56 34 45 36.5 31 35C18 33.5 10 35.5 4 38V32.5Z"
+          fill="#FACC15"
+        />
+        <path
+          d="M11 38.5C22 35.5 35 36.5 49 38.5C41 40.5 24 41 11 38.5Z"
+          fill={light ? '#93C5FD' : '#0B57D0'}
+        />
+      </svg>
+      <div className="leading-[1.08]">
+        <span
+          className={`block text-[16px] font-extrabold tracking-tight ${
+            light ? 'text-white' : 'text-[#0F294A]'
+          }`}
+        >
+          Jelajah
+        </span>
+        <span
+          className={`block text-[16px] font-extrabold tracking-tight ${
+            light ? 'text-[#FACC15]' : 'text-[#0B63E5]'
+          }`}
+        >
+          Sukabumi
+        </span>
+      </div>
+    </div>
+  );
+}
 
 export default function AdminPage() {
-  // Auth State
+  /** @type {[any, React.Dispatch<React.SetStateAction<any>>]} */
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [loginLoading, setLoginLoading] = useState(false);
-  const [loginError, setLoginError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [authError, setAuthError] = useState('');
+  const [loggingIn, setLoggingIn] = useState(false);
 
-  // Articles & Categories State
+  // Data Artikel
+  /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
   const [articles, setArticles] = useState([]);
   const [loadingArticles, setLoadingArticles] = useState(false);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [filterCategory, setFilterCategory] = useState('Semua');
-
-  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
-  const [newCategoryName, setNewCategoryName] = useState('');
-  const [addingCategory, setAddingCategory] = useState(false);
-
-  // Editor Modal / View State
-  const [isEditing, setIsEditing] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [adminTab, setAdminTab] = useState('dashboard');
+  /** @type {[any, React.Dispatch<React.SetStateAction<any>>]} */
+  const [editingArticle, setEditingArticle] = useState(null);
+  const [adminSearch, setAdminSearch] = useState('');
+  const [adminFilterCat, setAdminFilterCat] = useState('Semua');
   const [saving, setSaving] = useState(false);
-
-  // Image Upload State
-  const [imageInputMode, setImageInputMode] = useState('upload'); // 'upload' | 'url'
   const [uploadingImage, setUploadingImage] = useState(false);
-  const fileInputRef = useRef(null);
+  const [message, setMessage] = useState('');
+  /** @type {[any, React.Dispatch<React.SetStateAction<any>>]} */
+  const [confirmDeleteItem, setConfirmDeleteItem] = useState(null);
 
-  // Toast Notification
-  const [toast, setToast] = useState(null);
-
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type });
-    setTimeout(() => setToast(null), 3500);
-  };
-
-  // Form Data (Foto default dikosongkan agar admin memasukkan foto sendiri)
-  const initialForm = {
+  const [formData, setFormData] = useState({
     title: '',
-    slug: '',
+    category: 'Wisata',
+    location: 'Sukabumi, Jawa Barat',
+    author: 'Redaksi Sukabumi',
     excerpt: '',
     content: '',
     image_url: '',
-    category: 'Berita Utama',
-    status: 'published',
-    location: 'Sukabumi, Jawa Barat',
-    author: 'Redaksi Sukabumi',
-    is_featured: false,
-    is_popular: false,
-  };
+    status: 'Published',
+    featured: false,
+    isPopular: false
+  });
 
-  const [formData, setFormData] = useState(initialForm);
-
-  // Cek sesi login Supabase
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session: currentSession } }) => {
-      setSession(currentSession);
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
       setAuthLoading(false);
-      if (currentSession) {
-        fetchArticles();
-        fetchCategories();
-      }
+      if (session) fetchArticles();
     });
 
     const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, newSession) => {
-      setSession(newSession);
-      if (newSession) {
-        fetchArticles();
-        fetchCategories();
-      }
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      if (session) fetchArticles();
     });
 
     return () => subscription.unsubscribe();
   }, []);
 
-  const fetchArticles = async () => {
+  /** @param {string} text */
+  const showNotification = (text) => {
+    setMessage(text);
+    setTimeout(() => setMessage(''), 3500);
+  };
+
+  async function fetchArticles() {
     setLoadingArticles(true);
     const { data, error } = await supabase
       .from('articles')
@@ -139,34 +179,27 @@ export default function AdminPage() {
       setArticles(data);
     }
     setLoadingArticles(false);
-  };
+  }
 
-  const fetchCategories = async () => {
-    const { data, error } = await supabase
-      .from('categories')
-      .select('id, name')
-      .order('created_at', { ascending: true });
-
-    if (!error && data && data.length > 0) {
-      setCategories(data.map((c) => c.name));
-    }
-  };
-
-  // Login Handler
+  /** @param {React.FormEvent} e */
   const handleLogin = async (e) => {
     e.preventDefault();
-    setLoginLoading(true);
-    setLoginError('');
+    setLoggingIn(true);
+    setAuthError('');
 
     const { error } = await supabase.auth.signInWithPassword({
       email,
-      password,
+      password
     });
 
     if (error) {
-      setLoginError('Email atau kata sandi salah. Silakan coba lagi.');
+      setAuthError(
+        error.message === 'Invalid login credentials'
+          ? 'Email atau password salah, atau user belum dibuat/dikonfirmasi di Supabase Authentication.'
+          : `Gagal login: ${error.message}`
+      );
     }
-    setLoginLoading(false);
+    setLoggingIn(false);
   };
 
   const handleLogout = async () => {
@@ -174,845 +207,1073 @@ export default function AdminPage() {
     setSession(null);
   };
 
-  // Generate Slug Otomatis dari Judul
-  const generateSlug = (titleText) => {
-    const clean = titleText
-      .toLowerCase()
-      .replace(/[^a-z0-9\s-]/g, '')
-      .trim()
-      .replace(/\s+/g, '-')
-      .replace(/-+/g, '-');
-    const randomSuffix = Math.floor(1000 + Math.random() * 9000);
-    return `${clean}-${randomSuffix}`;
-  };
-
-  const handleTitleChange = (val) => {
-    setFormData((prev) => ({
-      ...prev,
-      title: val,
-      slug: editingId ? prev.slug : generateSlug(val),
-    }));
-  };
-
-  // Tambah Kategori Dinamis
-  const handleAddCategory = async (e) => {
-    e.preventDefault();
-    const trimmed = newCategoryName.trim();
-    if (!trimmed) return;
-
-    if (categories.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
-      showToast('Kategori tersebut sudah tersedia.', 'error');
-      return;
-    }
-
-    setAddingCategory(true);
-    const { error } = await supabase.from('categories').insert([{ name: trimmed }]);
-
-    if (!error) {
-      setNewCategoryName('');
-      await fetchCategories();
-      setFormData((prev) => ({ ...prev, category: trimmed }));
-      showToast(`Kategori "${trimmed}" berhasil ditambahkan!`);
-    } else {
-      showToast(`Gagal menambah kategori: ${error.message}`, 'error');
-    }
-    setAddingCategory(false);
-  };
-
-  // Hapus Kategori Dinamis
-  const handleDeleteCategory = async (catName) => {
-    if (categories.length <= 1) {
-      showToast('Minimal harus ada 1 kategori tersisa.', 'error');
-      return;
-    }
-
-    const { error } = await supabase.from('categories').delete().eq('name', catName);
-
-    if (!error) {
-      const updated = categories.filter((c) => c !== catName);
-      setCategories(updated);
-      if (formData.category === catName) {
-        setFormData((prev) => ({ ...prev, category: updated[0] || 'Berita Utama' }));
-      }
-      showToast(`Kategori "${catName}" berhasil dihapus.`);
-    } else {
-      showToast(`Gagal menghapus kategori: ${error.message}`, 'error');
-    }
-  };
-
-  // Upload Foto Mandiri ke Bucket Supabase 'article-images'
-  const handleImageUpload = async (file) => {
+  /** @param {React.ChangeEvent<HTMLInputElement>} e */
+  const handleImageUpload = async (e) => {
+    const file = e.target.files?.[0];
     if (!file) return;
 
-    if (!file.type.startsWith('image/')) {
-      showToast('File harus berupa gambar (JPG, PNG, WEBP).', 'error');
-      return;
-    }
-
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('Ukuran foto maksimal 5 MB.', 'error');
-      return;
-    }
-
     setUploadingImage(true);
-    try {
-      const fileExt = file.name.split('.').pop();
-      const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
-      const filePath = `covers/${fileName}`;
+    const fileExt = file.name.split('.').pop();
+    const fileName = `${Date.now()}.${fileExt}`;
 
-      const { error: uploadError } = await supabase.storage
-        .from('article-images')
-        .upload(filePath, file, { cacheControl: '3600', upsert: false });
+    const { error: uploadError } = await supabase.storage
+      .from('article-images')
+      .upload(fileName, file, {
+        cacheControl: '3600',
+        upsert: false
+      });
 
-      if (uploadError) {
-        throw uploadError;
-      }
-
-      const { data: publicUrlData } = supabase.storage
-        .from('article-images')
-        .getPublicUrl(filePath);
-
-      if (publicUrlData?.publicUrl) {
-        setFormData((prev) => ({ ...prev, image_url: publicUrlData.publicUrl }));
-        showToast('Foto berhasil diunggah!');
-      }
-    } catch (err) {
-      showToast(
-        `Gagal upload foto: ${err.message || 'Pastikan bucket "article-images" sudah Public.'}`,
-        'error'
-      );
-    } finally {
+    if (uploadError) {
+      showNotification(`Gagal upload foto: ${uploadError.message}`);
       setUploadingImage(false);
+      return;
     }
+
+    const { data } = supabase.storage
+      .from('article-images')
+      .getPublicUrl(fileName);
+
+    setFormData((prev) => ({ ...prev, image_url: data.publicUrl }));
+    showNotification('Foto sampul berhasil diunggah!');
+    setUploadingImage(false);
   };
 
-  // Buka Form Tulis Berita Baru
-  const openCreateForm = () => {
-    setEditingId(null);
+  const handleStartCreate = () => {
+    setEditingArticle(null);
     setFormData({
-      ...initialForm,
-      category: categories[0] || 'Berita Utama',
+      title: '',
+      category: 'Wisata',
+      location: 'Sukabumi, Jawa Barat',
+      author: 'Redaksi Sukabumi',
+      excerpt: '',
+      content: '',
+      image_url: '',
+      status: 'Published',
+      featured: false,
+      isPopular: false
     });
-    setImageInputMode('upload');
-    setIsEditing(true);
+    setAdminTab('form');
   };
 
-  // Buka Form Edit Berita
-  const openEditForm = (article) => {
-    setEditingId(article.id);
+  /** @param {any} art */
+  const handleStartEdit = (art) => {
+    setEditingArticle(art);
     setFormData({
-      title: article.title || '',
-      slug: article.slug || '',
-      excerpt: article.excerpt || '',
-      content: article.content || '',
-      image_url: article.image_url || '',
-      category: article.category || categories[0] || 'Berita Utama',
-      status: article.status || 'published',
-      location: article.location || 'Sukabumi, Jawa Barat',
-      author: article.author || 'Redaksi Sukabumi',
-      is_featured: Boolean(article.is_featured),
-      is_popular: Boolean(article.is_popular),
+      title: art.title,
+      category: art.category,
+      location: art.location || 'Sukabumi, Jawa Barat',
+      author: art.author || 'Redaksi Sukabumi',
+      excerpt: art.excerpt || '',
+      content: art.content,
+      image_url: art.image_url || '',
+      status: art.status,
+      featured: Boolean(art.featured),
+      isPopular: art.popular_rank !== null && art.popular_rank !== undefined
     });
-    setImageInputMode(article.image_url ? 'url' : 'upload');
-    setIsEditing(true);
+    setAdminTab('form');
   };
 
-  // Simpan / Update Berita
+  /** @param {React.FormEvent} e */
   const handleSaveArticle = async (e) => {
     e.preventDefault();
-    if (!formData.title.trim() || !formData.content.trim()) {
-      showToast('Judul dan isi berita wajib diisi.', 'error');
+    if (!formData.image_url.trim()) {
+      showNotification('Silakan unggah atau masukkan foto sampul berita terlebih dahulu!');
       return;
     }
-
     setSaving(true);
-    const autoExcerpt =
-      formData.excerpt.trim() ||
-      formData.content.replace(/\s+/g, ' ').trim().slice(0, 160) + '...';
+
+    if (formData.featured) {
+      await supabase
+        .from('articles')
+        .update({ featured: false })
+        .neq('id', editingArticle?.id || '00000000-0000-0000-0000-000000000000');
+    }
 
     const payload = {
-      title: formData.title.trim(),
-      slug: formData.slug.trim() || generateSlug(formData.title),
-      excerpt: autoExcerpt,
-      content: formData.content,
-      image_url: formData.image_url.trim(),
+      title: formData.title,
       category: formData.category,
+      location: formData.location,
+      author: formData.author,
+      excerpt:
+        formData.excerpt.trim() ||
+        formData.content.trim().slice(0, 140) + '...',
+      content: formData.content,
+      image_url: formData.image_url,
       status: formData.status,
-      location: formData.location.trim(),
-      author: formData.author.trim() || 'Redaksi Sukabumi',
-      is_featured: formData.is_featured,
-      is_popular: formData.is_popular,
+      featured: formData.featured,
+      popular_rank: formData.isPopular ? 1 : null
     };
 
-    if (editingId) {
-      const { error } = await supabase.from('articles').update(payload).eq('id', editingId);
+    if (editingArticle) {
+      const { error } = await supabase
+        .from('articles')
+        .update(payload)
+        .eq('id', editingArticle.id);
+
       if (!error) {
-        showToast('Perubahan berita berhasil disimpan!');
-        setIsEditing(false);
-        fetchArticles();
-      } else {
-        showToast(`Gagal menyimpan: ${error.message}`, 'error');
+        showNotification('Perubahan berita berhasil disimpan!');
       }
     } else {
-      const { error } = await supabase.from('articles').insert([payload]);
+      const { error } = await supabase.from('articles').insert([
+        {
+          ...payload,
+          slug: generateSlug(formData.title),
+          views_count: 1
+        }
+      ]);
+
       if (!error) {
-        showToast('Berita baru berhasil diterbitkan!');
-        setIsEditing(false);
-        fetchArticles();
-      } else {
-        showToast(`Gagal menerbitkan: ${error.message}`, 'error');
+        showNotification('Berita baru berhasil diterbitkan!');
       }
     }
+
+    await fetchArticles();
     setSaving(false);
+    setEditingArticle(null);
+    setAdminTab('list');
   };
 
-  // Hapus Berita
-  const handleDeleteArticle = async (id, title) => {
-    const confirmed = window.confirm(`Hapus berita "${title}" secara permanen?`);
-    if (!confirmed) return;
-
+  /** @param {string} id */
+  const handleDeleteArticle = async (id) => {
     const { error } = await supabase.from('articles').delete().eq('id', id);
     if (!error) {
-      showToast('Berita berhasil dihapus.');
+      showNotification('Berita berhasil dihapus permanen.');
+      setConfirmDeleteItem(null);
       fetchArticles();
-    } else {
-      showToast(`Gagal menghapus: ${error.message}`, 'error');
     }
   };
 
-  // Filter Artikel di Dashboard
-  const filteredArticles = articles.filter((item) => {
-    const matchSearch =
-      item.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      item.location?.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchCat = filterCategory === 'Semua' || item.category === filterCategory;
-    return matchSearch && matchCat;
-  });
+  /** @param {any} art */
+  const handleToggleStatus = async (art) => {
+    const nextStatus = art.status === 'Published' ? 'Draft' : 'Published';
+    const { error } = await supabase
+      .from('articles')
+      .update({ status: nextStatus })
+      .eq('id', art.id);
+
+    if (!error) {
+      showNotification(`Status artikel diubah menjadi ${nextStatus}`);
+      fetchArticles();
+    }
+  };
+
+  const adminStats = {
+    total: articles.length,
+    published: articles.filter((a) => a.status === 'Published').length,
+    totalViews: articles.reduce((sum, a) => sum + (a.views_count || 0), 0),
+    featuredCount: articles.filter((a) => a.featured).length
+  };
 
   if (authLoading) {
     return (
-      <div className={`${poppins.className} min-h-screen bg-slate-50 flex items-center justify-center`}>
-        <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
+      <div className={`${poppins.className} min-h-screen bg-[#F4F7FB] flex flex-col items-center justify-center gap-3`}>
+        <Loader2 className="w-9 h-9 animate-spin text-[#0B63E5]" />
+        <p className="text-xs font-bold text-slate-500">Memuat Ruang Redaksi...</p>
       </div>
     );
   }
 
-  // TAMPILAN LOGIN ADMIN
+  // =========================================================================
+  // HALAMAN LOGIN ADMIN SPLIT-SCREEN MODERN
+  // =========================================================================
   if (!session) {
     return (
-      <div className={`${poppins.className} min-h-screen bg-gradient-to-br from-blue-900 via-blue-800 to-slate-900 flex items-center justify-center p-4`}>
-        <div className="w-full max-w-md bg-white rounded-3xl shadow-2xl p-8">
-          <div className="text-center mb-8">
-            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 text-xs font-bold mb-3">
-              <Sparkles className="w-3.5 h-3.5" /> CMS REDAKSI
-            </span>
-            <h1 className="text-2xl font-extrabold text-slate-900">
-              Jelajah <span className="text-blue-600">Sukabumi</span>
-            </h1>
-            <p className="text-xs text-slate-500 mt-1">
-              Masuk ke Panel Redaksi untuk mengelola berita & rubrik
-            </p>
+      <div className={`${poppins.className} min-h-screen bg-[#EEF3FA] flex items-center justify-center p-4 sm:p-6`}>
+        <div className="max-w-4xl w-full bg-white rounded-[32px] overflow-hidden shadow-[0_20px_50px_rgba(15,41,74,0.12)] border border-slate-200/80 grid grid-cols-1 lg:grid-cols-12">
+          {/* Kiri: Visual Branding Sukabumi */}
+          <div className="lg:col-span-5 relative bg-[#0B4F9F] text-white p-8 flex flex-col justify-between overflow-hidden min-h-[240px]">
+            <img
+              src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1000&q=80"
+              alt="Sukabumi"
+              className="absolute inset-0 w-full h-full object-cover opacity-35"
+            />
+            <div className="absolute inset-0 bg-[#09234C]/65" />
+
+            <div className="relative z-10">
+              <BrandLogo light />
+            </div>
+
+            <div className="relative z-10 my-6">
+              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#FACC15] text-[#09234C] text-[11px] font-extrabold mb-3">
+                <Sparkles className="w-3 h-3" />
+                Portal Redaksi Resmi
+              </span>
+              <h2 className="text-2xl font-black leading-snug mb-2">
+                Kelola Informasi & Pesona Sukabumi
+              </h2>
+              <p className="text-xs text-blue-100 leading-relaxed">
+                Publikasikan berita terkini, destinasi wisata unggulan, dan agenda budaya langsung ke pembaca.
+              </p>
+            </div>
+
+            <div className="relative z-10 text-[11px] text-blue-200 font-medium">
+              © {new Date().getFullYear()} Jelajah Sukabumi CMS
+            </div>
           </div>
 
-          {loginError && (
-            <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-xs text-red-600 font-medium">
-              {loginError}
-            </div>
-          )}
-
-          <form onSubmit={handleLogin} className="space-y-4">
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1.5">Email Admin</label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                placeholder="admin@jelajahsukabumi.id"
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </div>
-
-            <div>
-              <label className="block text-xs font-bold text-slate-600 mb-1.5">Kata Sandi</label>
-              <input
-                type="password"
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="••••••••"
-                className="w-full px-4 py-3 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-600"
-              />
-            </div>
-
-            <button
-              type="submit"
-              disabled={loginLoading}
-              className="w-full py-3.5 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-bold text-sm shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
-            >
-              {loginLoading ? <Loader2 className="w-4 h-4 animate-spin" /> : 'Masuk ke Panel Admin'}
-            </button>
-          </form>
-
-          <div className="mt-6 text-center">
-            <Link href="/" className="text-xs font-semibold text-slate-400 hover:text-blue-600 transition">
-              ← Kembali ke Halaman Utama Portal
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  // TAMPILAN PANEL ADMIN UTAMA
-  return (
-    <div className={`${poppins.className} min-h-screen bg-slate-50 text-slate-800 pb-16`}>
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          className={`fixed bottom-6 right-6 z-50 flex items-center gap-2.5 px-5 py-3.5 rounded-2xl shadow-xl text-xs sm:text-sm font-semibold text-white transition-all ${
-            toast.type === 'error' ? 'bg-red-600' : 'bg-slate-900'
-          }`}
-        >
-          <Check className="w-4 h-4 text-amber-400 shrink-0" />
-          <span>{toast.message}</span>
-        </div>
-      )}
-
-      {/* Navbar Admin */}
-      <header className="sticky top-0 z-30 bg-white border-b border-slate-200/80 shadow-xs">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-blue-600 text-white flex items-center justify-center font-extrabold shadow-xs">
-              JS
-            </div>
-            <div>
-              <h1 className="text-base font-extrabold text-slate-900 leading-none">
-                Panel Redaksi <span className="text-blue-600">Sukabumi</span>
+          {/* Kanan: Form Login */}
+          <div className="lg:col-span-7 p-8 sm:p-10 flex flex-col justify-center">
+            <div className="mb-6">
+              <div className="w-11 h-11 rounded-2xl bg-blue-50 text-[#0B63E5] border border-blue-100 flex items-center justify-center mb-4">
+                <Lock className="w-5 h-5" />
+              </div>
+              <h1 className="text-2xl font-black text-[#0F294A]">
+                Masuk Panel Admin
               </h1>
-              <span className="text-[11px] text-slate-400">Manajemen Berita & Rubrik</span>
+              <p className="text-xs text-slate-500 mt-1">
+                Silakan masukkan email dan kata sandi akun redaksi Anda.
+              </p>
             </div>
-          </div>
 
-          <div className="flex items-center gap-2.5">
-            <Link
-              href="/"
-              target="_blank"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-200 hover:border-blue-600 text-xs font-semibold text-slate-600 hover:text-blue-600 transition"
-            >
-              <ExternalLink className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Lihat Portal</span>
-            </Link>
+            {authError && (
+              <div className="mb-5 p-3.5 rounded-2xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold leading-relaxed">
+                {authError}
+              </div>
+            )}
 
-            <button
-              onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-red-50 hover:bg-red-100 text-red-600 text-xs font-semibold transition cursor-pointer"
-            >
-              <LogOut className="w-3.5 h-3.5" />
-              <span className="hidden sm:inline">Keluar</span>
-            </button>
-          </div>
-        </div>
-      </header>
-
-      <main className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-8">
-        {!isEditing ? (
-          <>
-            {/* Statistik Ringkas & Tombol Tulis Berita */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+            <form onSubmit={handleLogin} className="space-y-4">
               <div>
-                <h2 className="text-2xl font-extrabold text-slate-900">Daftar Publikasi Berita</h2>
-                <p className="text-xs sm:text-sm text-slate-500 mt-0.5">
-                  Total <span className="font-bold text-blue-600">{articles.length}</span> artikel dan{' '}
-                  <span className="font-bold text-blue-600">{categories.length}</span> kategori aktif
-                </p>
+                <label className="block text-xs font-extrabold uppercase tracking-wider mb-1.5 text-slate-700">
+                  Email Redaksi
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="admin@jelajahsukabumi.id"
+                  className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm outline-none focus:border-[#0B63E5] focus:ring-4 focus:ring-blue-500/10 transition-all"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-extrabold uppercase tracking-wider mb-1.5 text-slate-700">
+                  Password
+                </label>
+                <div className="relative">
+                  <input
+                    type={showPassword ? 'text' : 'password'}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Masukkan password Anda"
+                    className="w-full pl-4 pr-11 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm outline-none focus:border-[#0B63E5] focus:ring-4 focus:ring-blue-500/10 transition-all"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-700 cursor-pointer"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
+                </div>
               </div>
 
               <button
-                onClick={openCreateForm}
-                className="inline-flex items-center justify-center gap-2 px-5 py-3 rounded-2xl bg-blue-600 hover:bg-blue-700 text-white text-sm font-bold shadow-md transition cursor-pointer"
+                type="submit"
+                disabled={loggingIn}
+                className="w-full py-3.5 rounded-xl bg-[#0B63E5] hover:bg-blue-700 text-white font-extrabold text-sm shadow-lg shadow-blue-600/25 transition-all cursor-pointer mt-2"
               >
-                <Plus className="w-4 h-4" />
+                {loggingIn ? 'Memverifikasi Akun...' : 'Masuk ke Ruang Redaksi'}
+              </button>
+            </form>
+
+            <div className="mt-7 pt-5 border-t border-slate-100 flex items-center justify-between">
+              <Link
+                href="/"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-500 hover:text-[#0B63E5] transition-colors"
+              >
+                <ArrowLeft className="w-3.5 h-3.5" />
+                Kembali ke Beranda Publik
+              </Link>
+              <span className="text-[11px] text-slate-400 font-medium">
+                Terproteksi Supabase Auth
+              </span>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // PANEL ADMIN UTAMA (SETELAH LOGIN)
+  // =========================================================================
+  return (
+    <div className={`${poppins.className} min-h-screen bg-[#F3F6FB] text-slate-900 flex flex-col lg:flex-row`}>
+      {/* Toast Notification */}
+      {message && (
+        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2.5 bg-[#0F294A] text-white px-4 py-3 rounded-2xl shadow-2xl border border-slate-700 text-sm font-bold">
+          <CheckCircle2 className="w-4 h-4 text-[#FACC15] shrink-0" />
+          <span>{message}</span>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Hapus */}
+      {confirmDeleteItem && (
+        <div className="fixed inset-0 z-50 bg-slate-950/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl max-w-md w-full p-6 shadow-2xl border border-slate-200">
+            <div className="w-11 h-11 rounded-2xl bg-rose-100 text-rose-600 flex items-center justify-center mb-4">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <h3 className="text-lg font-extrabold text-[#0F294A]">
+              Hapus Artikel Ini?
+            </h3>
+            <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
+              Anda yakin ingin menghapus <strong>"{confirmDeleteItem.title}"</strong>? Tindakan ini tidak dapat dibatalkan.
+            </p>
+            <div className="mt-6 flex items-center justify-end gap-2.5">
+              <button
+                onClick={() => setConfirmDeleteItem(null)}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                onClick={() => handleDeleteArticle(confirmDeleteItem.id)}
+                className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold shadow cursor-pointer"
+              >
+                Ya, Hapus Permanen
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* SIDEBAR KIRI MEWAH */}
+      <aside className="w-full lg:w-72 bg-white border-b lg:border-b-0 lg:border-r border-slate-200/90 p-5 shrink-0 flex flex-col justify-between">
+        <div>
+          {/* Logo Header */}
+          <div className="flex items-center justify-between pb-5 mb-5 border-b border-slate-100">
+            <BrandLogo />
+            <span className="px-2.5 py-1 rounded-full bg-blue-50 text-[#0B63E5] text-[10px] font-extrabold uppercase tracking-wider">
+              CMS v2
+            </span>
+          </div>
+
+          {/* Kartu Profil Admin */}
+          <div className="mb-6 p-3.5 rounded-2xl bg-[#F4F7FB] border border-slate-200/70 flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-[#0B63E5] text-white font-black flex items-center justify-center text-sm shrink-0 shadow-sm">
+              {session.user.email?.charAt(0).toUpperCase() || 'A'}
+            </div>
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-[#0F294A] truncate">
+                Redaksi Admin
+              </p>
+              <p className="text-[11px] text-slate-500 truncate">
+                {session.user.email}
+              </p>
+            </div>
+          </div>
+
+          {/* Menu Navigasi */}
+          <p className="px-3 mb-2 text-[10px] font-extrabold uppercase tracking-wider text-slate-400">
+            Menu Utama
+          </p>
+          <nav className="flex lg:flex-col gap-1.5 overflow-x-auto">
+            <button
+              onClick={() => setAdminTab('dashboard')}
+              className={`flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl text-[13.5px] font-bold transition-all whitespace-nowrap cursor-pointer ${
+                adminTab === 'dashboard'
+                  ? 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <LayoutDashboard className="w-4 h-4" />
+                Dashboard Ringkasan
+              </span>
+            </button>
+
+            <button
+              onClick={() => setAdminTab('list')}
+              className={`flex items-center justify-between gap-2.5 px-3.5 py-3 rounded-xl text-[13.5px] font-bold transition-all whitespace-nowrap cursor-pointer ${
+                adminTab === 'list'
+                  ? 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/20'
+                  : 'text-slate-600 hover:bg-slate-100 hover:text-[#0F294A]'
+              }`}
+            >
+              <span className="flex items-center gap-2.5">
+                <FileText className="w-4 h-4" />
+                Kelola Semua Berita
+              </span>
+              <span
+                className={`px-2 py-0.5 rounded-full text-[11px] font-extrabold ${
+                  adminTab === 'list'
+                    ? 'bg-white/20 text-white'
+                    : 'bg-slate-200/80 text-slate-700'
+                }`}
+              >
+                {articles.length}
+              </span>
+            </button>
+
+            <button
+              onClick={handleStartCreate}
+              className={`flex items-center gap-2.5 px-3.5 py-3 rounded-xl text-[13.5px] font-bold transition-all whitespace-nowrap cursor-pointer ${
+                adminTab === 'form'
+                  ? 'bg-[#FACC15] text-[#0F294A] shadow-md shadow-amber-400/25'
+                  : 'bg-amber-50 text-amber-800 hover:bg-amber-100 border border-amber-200/70'
+              }`}
+            >
+              <PlusCircle className="w-4 h-4" />
+              {editingArticle ? 'Sedang Edit Berita' : 'Tulis Berita Baru'}
+            </button>
+          </nav>
+        </div>
+
+        {/* Footer Sidebar */}
+        <div className="mt-6 pt-4 border-t border-slate-100 space-y-2">
+          <Link
+            href="/"
+            className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-[#0F294A] hover:bg-slate-800 text-xs font-bold text-white shadow-sm transition-all"
+          >
+            <Globe className="w-3.5 h-3.5 text-[#FACC15]" />
+            Lihat Portal Publik
+          </Link>
+          <button
+            onClick={handleLogout}
+            className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl text-rose-600 hover:bg-rose-50 text-xs font-bold transition-all cursor-pointer"
+          >
+            <LogOut className="w-3.5 h-3.5" />
+            Keluar Akun
+          </button>
+        </div>
+      </aside>
+
+      {/* KONTEN UTAMA KANAN */}
+      <main className="flex-1 p-4 sm:p-8 max-w-6xl">
+        {/* =================================================================
+            TAB 1: DASHBOARD RINGKASAN
+           ================================================================= */}
+        {adminTab === 'dashboard' && (
+          <div className="space-y-6">
+            {/* Top Banner Sambutan */}
+            <div className="rounded-3xl bg-[#0B4F9F] text-white p-6 sm:p-7 relative overflow-hidden shadow-md flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="relative z-10">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-[#FACC15] text-[11px] font-bold mb-2">
+                  <Sparkles className="w-3.5 h-3.5" />
+                  Ruang Redaksi Jelajah Sukabumi
+                </span>
+                <h1 className="text-2xl sm:text-3xl font-black tracking-tight">
+                  Selamat Datang di Dashboard CMS
+                </h1>
+                <p className="text-xs sm:text-sm text-blue-100 mt-1">
+                  Pantau statistik pembaca dan kelola berita terbaru Sukabumi dalam satu tempat.
+                </p>
+              </div>
+              <button
+                onClick={handleStartCreate}
+                className="relative z-10 inline-flex items-center justify-center gap-2 px-5 py-3 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-[#0F294A] text-sm font-extrabold shadow-lg transition-all cursor-pointer shrink-0"
+              >
+                <PlusCircle className="w-4 h-4 stroke-[2.5]" />
                 Tulis Berita Baru
               </button>
             </div>
 
-            {/* Bar Pencarian & Filter Rubrik */}
-            <div className="bg-white p-4 rounded-2xl border border-slate-200/80 shadow-xs mb-6 flex flex-col sm:flex-row gap-3">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Cari judul berita atau lokasi..."
-                  value={searchQuery}
-                  onChange={(e) => setSearchQuery(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500"
-                />
+            {/* 4 Kartu Statistik Berwarna */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-xs flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-[#0B63E5] text-white flex items-center justify-center shrink-0 shadow-md shadow-blue-600/20">
+                  <FileText className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase text-slate-400">
+                    Total Artikel
+                  </span>
+                  <p className="text-2xl font-black text-[#0F294A]">{adminStats.total}</p>
+                </div>
               </div>
 
-              <select
-                value={filterCategory}
-                onChange={(e) => setFilterCategory(e.target.value)}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 text-sm font-semibold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-blue-500"
-              >
-                <option value="Semua">Semua Kategori</option>
-                {categories.map((cat) => (
-                  <option key={cat} value={cat}>
-                    {cat}
-                  </option>
-                ))}
-              </select>
+              <div className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-xs flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-emerald-600/20">
+                  <Globe className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase text-slate-400">
+                    Sudah Tayang
+                  </span>
+                  <p className="text-2xl font-black text-[#0F294A]">{adminStats.published}</p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-xs flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-violet-600 text-white flex items-center justify-center shrink-0 shadow-md shadow-violet-600/20">
+                  <TrendingUp className="w-6 h-6" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase text-slate-400">
+                    Total Pembaca
+                  </span>
+                  <p className="text-2xl font-black text-[#0F294A]">
+                    {formatViews(adminStats.totalViews)}
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-2xl p-5 bg-white border border-slate-200/80 shadow-xs flex items-center gap-4">
+                <div className="w-12 h-12 rounded-2xl bg-amber-500 text-white flex items-center justify-center shrink-0 shadow-md shadow-amber-500/20">
+                  <Star className="w-6 h-6 fill-white" />
+                </div>
+                <div>
+                  <span className="text-[11px] font-bold uppercase text-slate-400">
+                    Berita Utama
+                  </span>
+                  <p className="text-2xl font-black text-[#0F294A]">
+                    {adminStats.featuredCount}
+                  </p>
+                </div>
+              </div>
             </div>
 
-            {/* Daftar Artikel */}
-            {loadingArticles ? (
-              <div className="py-16 flex justify-center">
-                <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-              </div>
-            ) : filteredArticles.length === 0 ? (
-              <div className="bg-white rounded-3xl border border-slate-200/80 p-12 text-center">
-                <Newspaper className="w-12 h-12 text-slate-300 mx-auto mb-3" />
-                <h3 className="text-base font-bold text-slate-800">Belum Ada Berita</h3>
-                <p className="text-xs text-slate-500 mt-1 mb-5">
-                  Klik tombol &ldquo;Tulis Berita Baru&rdquo; untuk mulai menerbitkan artikel pertama.
-                </p>
+            {/* Daftar Artikel Terbaru di Dashboard */}
+            <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-hidden">
+              <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h2 className="text-base font-extrabold text-[#0F294A]">
+                    Publikasi Terbaru
+                  </h2>
+                  <p className="text-xs text-slate-400">
+                    5 berita terakhir yang masuk ke database
+                  </p>
+                </div>
                 <button
-                  onClick={openCreateForm}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 transition cursor-pointer"
+                  onClick={() => setAdminTab('list')}
+                  className="text-xs font-extrabold text-[#0B63E5] hover:underline cursor-pointer"
                 >
-                  <Plus className="w-4 h-4" /> Tulis Berita Baru
+                  Kelola Semua →
                 </button>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 gap-4">
-                {filteredArticles.map((item) => (
-                  <div
-                    key={item.id}
-                    className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-xs hover:shadow-md transition flex flex-col sm:flex-row items-start sm:items-center gap-4"
-                  >
-                    {/* Thumbnail */}
-                    <div className="w-full sm:w-32 h-40 sm:h-24 rounded-xl bg-slate-100 overflow-hidden shrink-0">
-                      {item.image_url ? (
-                        <img
-                          src={item.image_url}
-                          alt={item.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : (
-                        <div className="w-full h-full flex items-center justify-center text-slate-400">
-                          <ImageIcon className="w-6 h-6" />
-                        </div>
-                      )}
-                    </div>
 
-                    {/* Info Artikel */}
-                    <div className="flex-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-2 mb-1.5">
-                        <span className="px-2.5 py-0.5 rounded-full bg-blue-50 text-blue-700 text-[11px] font-bold">
-                          {item.category}
-                        </span>
-                        <span
-                          className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${
-                            item.status === 'published'
-                              ? 'bg-emerald-50 text-emerald-700'
-                              : 'bg-amber-50 text-amber-700'
-                          }`}
-                        >
-                          {item.status === 'published' ? 'Tayang' : 'Draft'}
-                        </span>
-                        {item.is_featured && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-amber-400/20 text-amber-800 text-[10px] font-bold">
-                            <Star className="w-3 h-3 fill-amber-500 text-amber-500" /> Utama
-                          </span>
-                        )}
-                        {item.is_popular && (
-                          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-rose-50 text-rose-600 text-[10px] font-bold">
-                            <Flame className="w-3 h-3" /> Populer
-                          </span>
-                        )}
+              {loadingArticles ? (
+                <div className="p-10 text-center text-xs text-slate-400">
+                  Memuat daftar artikel...
+                </div>
+              ) : articles.length === 0 ? (
+                <div className="p-12 text-center">
+                  <p className="text-sm font-bold text-slate-700">
+                    Belum ada berita di database
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1 mb-4">
+                    Mulai tulis artikel wisata atau berita pertama Sukabumi sekarang.
+                  </p>
+                  <button
+                    onClick={handleStartCreate}
+                    className="px-4 py-2 rounded-full bg-[#0B63E5] text-white text-xs font-bold cursor-pointer"
+                  >
+                    + Buat Artikel Pertama
+                  </button>
+                </div>
+              ) : (
+                <div className="divide-y divide-slate-100">
+                  {articles.slice(0, 5).map((art) => (
+                    <div
+                      key={art.id}
+                      className="p-4 sm:px-6 flex items-center justify-between gap-4 hover:bg-slate-50/80 transition-colors"
+                    >
+                      <div className="flex items-center gap-3.5 min-w-0">
+                        <img
+                          src={
+                            art.image_url ||
+                            'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=80'
+                          }
+                          alt={art.title}
+                          className="w-14 h-12 rounded-xl object-cover shrink-0 bg-slate-200"
+                        />
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2 mb-1">
+                            <span
+                              className={`px-2 py-0.5 rounded-full text-[10px] font-bold ${getCategoryBadgeColor(
+                                art.category
+                              )}`}
+                            >
+                              {art.category}
+                            </span>
+                            {art.featured && (
+                              <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[10px] font-extrabold">
+                                Utama
+                              </span>
+                            )}
+                          </div>
+                          <p className="text-sm font-bold text-[#0F294A] truncate">
+                            {art.title}
+                          </p>
+                          <p className="text-[11px] text-slate-400 mt-0.5">
+                            {formatDateIndo(art.created_at)} • {formatViews(art.views_count)} dibaca
+                          </p>
+                        </div>
                       </div>
 
-                      <h3 className="text-base font-bold text-slate-900 line-clamp-1">{item.title}</h3>
-                      <p className="text-xs text-slate-500 mt-1 flex flex-wrap items-center gap-3">
-                        <span>{item.location || 'Sukabumi'}</span>
-                        <span>•</span>
-                        <span>Oleh {item.author || 'Redaksi'}</span>
-                      </p>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <Link
+                          href={`/berita/${art.slug}`}
+                          title="Buka Halaman Baca"
+                          className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-[#0B63E5] hover:border-blue-200"
+                        >
+                          <Eye className="w-4 h-4" />
+                        </Link>
+                        <button
+                          onClick={() => handleStartEdit(art)}
+                          title="Edit Artikel"
+                          className="p-2 rounded-xl border border-slate-200 text-slate-600 hover:text-amber-600 hover:border-amber-200 cursor-pointer"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                      </div>
                     </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
-                    {/* Tombol Aksi */}
-                    <div className="flex items-center gap-2 self-end sm:self-center shrink-0">
-                      <Link
-                        href={`/berita/${item.slug}`}
-                        target="_blank"
-                        title="Lihat Berita"
-                        className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:text-blue-600 hover:border-blue-600 transition"
-                      >
-                        <Eye className="w-4 h-4" />
-                      </Link>
-                      <button
-                        onClick={() => openEditForm(item)}
-                        title="Edit Berita"
-                        className="p-2.5 rounded-xl bg-blue-50 text-blue-600 hover:bg-blue-600 hover:text-white transition cursor-pointer"
-                      >
-                        <Edit3 className="w-4 h-4" />
-                      </button>
-                      <button
-                        onClick={() => handleDeleteArticle(item.id, item.title)}
-                        title="Hapus Berita"
-                        className="p-2.5 rounded-xl bg-red-50 text-red-600 hover:bg-red-600 hover:text-white transition cursor-pointer"
-                      >
-                        <Trash2 className="w-4 h-4" />
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </>
-        ) : (
-          /* FORM EDITOR BERITA BARU / EDIT */
-          <div>
-            <div className="flex items-center justify-between gap-4 mb-6">
+        {/* =================================================================
+            TAB 2: KELOLA SEMUA BERITA
+           ================================================================= */}
+        {adminTab === 'list' && (
+          <div className="space-y-5">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900">
-                  {editingId ? 'Edit Berita' : 'Tulis Berita Baru'}
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Lengkapi judul, foto sampul pilihan sendiri, rubrik kategori, dan isi liputan
+                <h1 className="text-2xl font-black text-[#0F294A]">
+                  Daftar Artikel & Wisata
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Kelola status tayang, edit isi artikel, atau hapus berita.
                 </p>
               </div>
-
               <button
-                type="button"
-                onClick={() => setIsEditing(false)}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-100 transition cursor-pointer"
+                onClick={handleStartCreate}
+                className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-full bg-[#0B63E5] hover:bg-blue-700 text-white text-xs sm:text-sm font-bold shadow cursor-pointer"
               >
-                <X className="w-4 h-4" /> Batal
+                <PlusCircle className="w-4 h-4" />
+                Tambah Berita Baru
               </button>
             </div>
 
-            <form onSubmit={handleSaveArticle} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-              {/* KOLOM KIRI (8 Kolom): Judul, Ringkasan & Isi Berita */}
-              <div className="lg:col-span-8 space-y-6">
-                <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-5">
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                      Judul Berita *
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={formData.title}
-                      onChange={(e) => handleTitleChange(e.target.value)}
-                      placeholder="Contoh: Pesona Curug Cikaso Sukabumi yang Memikat Wisatawan..."
-                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 text-base font-bold text-slate-900 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    />
-                  </div>
+            {/* Filter & Pencarian */}
+            <div className="p-4 rounded-2xl bg-white border border-slate-200/80 shadow-xs flex flex-col sm:flex-row gap-3">
+              <div className="flex items-center gap-2.5 flex-1 px-3.5 py-2 rounded-xl bg-[#F4F7FB] border border-slate-200/70">
+                <Search className="w-4 h-4 text-slate-400" />
+                <input
+                  type="text"
+                  value={adminSearch}
+                  onChange={(e) => setAdminSearch(e.target.value)}
+                  placeholder="Cari judul artikel atau lokasi..."
+                  className="w-full text-sm bg-transparent outline-none"
+                />
+              </div>
+              <select
+                value={adminFilterCat}
+                onChange={(e) => setAdminFilterCat(e.target.value)}
+                className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white outline-none"
+              >
+                <option value="Semua">Semua Kategori</option>
+                <option value="Wisata">Wisata</option>
+                <option value="Pemerintahan">Pemerintahan</option>
+                <option value="Pendidikan">Pendidikan</option>
+                <option value="Olahraga">Olahraga</option>
+                <option value="Budaya">Budaya</option>
+                <option value="Teknologi">Teknologi</option>
+                <option value="Ekonomi">Ekonomi</option>
+              </select>
+            </div>
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                      Slug URL Berita
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.slug}
-                      onChange={(e) => setFormData({ ...formData, slug: e.target.value })}
-                      placeholder="otomatis-dari-judul-berita"
-                      className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50 text-xs text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    />
-                  </div>
+            {/* Tabel Artikel */}
+            <div className="rounded-2xl bg-white border border-slate-200/80 shadow-xs overflow-x-auto">
+              {loadingArticles ? (
+                <div className="p-12 text-center text-sm text-slate-500">
+                  Memuat data artikel...
+                </div>
+              ) : (
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="border-b border-slate-200/80 bg-slate-50/70 text-[11px] font-extrabold uppercase tracking-wider text-slate-500">
+                      <th className="py-3.5 px-5">Artikel</th>
+                      <th className="py-3.5 px-4">Kategori</th>
+                      <th className="py-3.5 px-4">Sorotan</th>
+                      <th className="py-3.5 px-4">Status</th>
+                      <th className="py-3.5 px-5 text-right">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 text-sm">
+                    {articles
+                      .filter((a) => {
+                        const mSearch = a.title
+                          ?.toLowerCase()
+                          .includes(adminSearch.toLowerCase());
+                        const mCat =
+                          adminFilterCat === 'Semua' || a.category === adminFilterCat;
+                        return mSearch && mCat;
+                      })
+                      .map((art) => (
+                        <tr key={art.id} className="hover:bg-slate-50/70 transition-colors">
+                          <td className="py-3.5 px-5 max-w-sm">
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={
+                                  art.image_url ||
+                                  'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=400&q=80'
+                                }
+                                alt={art.title}
+                                className="w-14 h-11 rounded-xl object-cover shrink-0 bg-slate-200"
+                              />
+                              <div className="min-w-0">
+                                <p className="font-bold text-[#0F294A] line-clamp-1">
+                                  {art.title}
+                                </p>
+                                <p className="text-[11px] text-slate-400 mt-0.5">
+                                  {formatDateIndo(art.created_at)} •{' '}
+                                  {formatViews(art.views_count)} dibaca
+                                </p>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <span
+                              className={`px-2.5 py-1 rounded-full text-[11px] font-bold ${getCategoryBadgeColor(
+                                art.category
+                              )}`}
+                            >
+                              {art.category}
+                            </span>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              {art.featured && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-100 text-amber-800 text-[11px] font-extrabold">
+                                  <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                                  Utama
+                                </span>
+                              )}
+                              {art.popular_rank && (
+                                <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-100 text-[#0B63E5] text-[11px] font-extrabold">
+                                  <Flame className="w-3 h-3" />
+                                  Populer
+                                </span>
+                              )}
+                              {!art.featured && !art.popular_rank && (
+                                <span className="text-xs text-slate-300">—</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3.5 px-4 whitespace-nowrap">
+                            <button
+                              onClick={() => handleToggleStatus(art)}
+                              title="Klik untuk ubah status"
+                              className={`px-3 py-1 rounded-full text-xs font-extrabold cursor-pointer transition-all ${
+                                art.status === 'Published'
+                                  ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                                  : 'bg-slate-200 text-slate-700 hover:bg-slate-300'
+                              }`}
+                            >
+                              {art.status}
+                            </button>
+                          </td>
+                          <td className="py-3.5 px-5 text-right whitespace-nowrap">
+                            <div className="inline-flex items-center gap-1">
+                              <Link
+                                href={`/berita/${art.slug}`}
+                                title="Lihat di Halaman Publik"
+                                className="p-2 rounded-xl hover:bg-blue-50 text-[#0B63E5]"
+                              >
+                                <Eye className="w-4 h-4" />
+                              </Link>
+                              <button
+                                onClick={() => handleStartEdit(art)}
+                                title="Edit"
+                                className="p-2 rounded-xl hover:bg-amber-50 text-amber-600 cursor-pointer"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                onClick={() => setConfirmDeleteItem(art)}
+                                title="Hapus"
+                                className="p-2 rounded-xl hover:bg-rose-50 text-rose-600 cursor-pointer"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      ))}
+                  </tbody>
+                </table>
+              )}
+            </div>
+          </div>
+        )}
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                      Ringkasan Singkat (Opsional)
-                    </label>
-                    <textarea
-                      rows={2}
-                      value={formData.excerpt}
-                      onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
-                      placeholder="Ringkasan pendek untuk tampilan kartu berita (otomatis diambil dari paragraf awal jika dikosongkan)..."
-                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 text-sm text-slate-700 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    />
-                  </div>
+        {/* =================================================================
+            TAB 3: EDITOR BERITA 2-KOLOM + LIVE PREVIEW FOTO SAMPUL
+           ================================================================= */}
+        {adminTab === 'form' && (
+          <div className="space-y-5">
+            <div className="flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl font-black text-[#0F294A]">
+                  {editingArticle ? 'Edit Artikel' : 'Tulis Berita / Wisata Baru'}
+                </h1>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Lengkapi judul, foto sampul, dan isi berita untuk dipublikasikan.
+                </p>
+              </div>
+              <button
+                onClick={() => setAdminTab('list')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              >
+                <X className="w-3.5 h-3.5" />
+                Batal
+              </button>
+            </div>
 
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                      Isi Berita Lengkap *
-                    </label>
-                    <textarea
-                      rows={14}
-                      required
-                      value={formData.content}
-                      onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                      placeholder="Tulis isi liputan lengkap di sini. Pisahkan antar paragraf dengan tombol Enter..."
-                      className="w-full px-4 py-3.5 rounded-2xl border border-slate-200 text-sm sm:text-base text-slate-800 leading-relaxed focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    />
-                  </div>
+            <form
+              onSubmit={handleSaveArticle}
+              className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start"
+            >
+              {/* Kolom Kiri (7 Cols): Judul, Ringkasan & Isi Naskah */}
+              <div className="lg:col-span-7 p-6 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-5">
+                <div>
+                  <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+                    Judul Berita / Destinasi *
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={formData.title}
+                    onChange={(e) => setFormData({ ...formData, title: e.target.value })}
+                    placeholder="Contoh: Pesona Curug Cikaso Sukabumi yang Memukau"
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm font-semibold outline-none focus:border-[#0B63E5]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+                    Ringkasan Singkat (Opsional)
+                  </label>
+                  <input
+                    type="text"
+                    value={formData.excerpt}
+                    onChange={(e) => setFormData({ ...formData, excerpt: e.target.value })}
+                    placeholder="Otomatis diambil dari paragraf awal jika dikosongkan..."
+                    className="w-full px-4 py-2.5 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-xs outline-none focus:border-[#0B63E5]"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700 mb-1.5">
+                    Isi Artikel Lengkap *
+                  </label>
+                  <textarea
+                    rows={11}
+                    required
+                    value={formData.content}
+                    onChange={(e) => setFormData({ ...formData, content: e.target.value })}
+                    placeholder="Tulis isi lengkap berita atau panduan wisata di sini. Pisahkan antar paragraf dengan tombol Enter..."
+                    className="w-full px-4 py-3 rounded-xl border border-slate-200 bg-slate-50/70 focus:bg-white text-sm leading-relaxed outline-none focus:border-[#0B63E5]"
+                  />
                 </div>
               </div>
 
-              {/* KOLOM KANAN (4 Kolom): Foto Mandiri, Kategori Dinamis & Pengaturan */}
-              <div className="lg:col-span-4 space-y-6">
-                {/* Kartu 1: Upload Foto Sampul Mandiri */}
-                <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs">
-                  <div className="flex items-center justify-between mb-3">
-                    <label className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                      Foto Sampul Berita
+              {/* Kolom Kanan (5 Cols): Preview Foto, Kategori & Publikasi */}
+              <div className="lg:col-span-5 space-y-5">
+                {/* Kartu Upload & Preview Foto Manual */}
+                <div className="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-3.5">
+                  <div className="flex items-center justify-between">
+                    <label className="block text-xs font-extrabold uppercase tracking-wider text-slate-700">
+                      Foto Sampul Berita *
                     </label>
-                    <div className="flex items-center gap-1 bg-slate-100 p-1 rounded-xl">
-                      <button
-                        type="button"
-                        onClick={() => setImageInputMode('upload')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                          imageInputMode === 'upload'
-                            ? 'bg-white text-blue-600 shadow-xs'
-                            : 'text-slate-500'
-                        }`}
-                      >
-                        Upload File
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setImageInputMode('url')}
-                        className={`px-2.5 py-1 rounded-lg text-[11px] font-bold transition cursor-pointer ${
-                          imageInputMode === 'url'
-                            ? 'bg-white text-blue-600 shadow-xs'
-                            : 'text-slate-500'
-                        }`}
-                      >
-                        Tempel URL
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Pratinjau Foto jika sudah ada */}
-                  {formData.image_url ? (
-                    <div className="relative rounded-2xl overflow-hidden border border-slate-200 aspect-video bg-slate-100 mb-3 group">
-                      <img
-                        src={formData.image_url}
-                        alt="Pratinjau Sampul"
-                        className="w-full h-full object-cover"
-                      />
+                    {formData.image_url && (
                       <button
                         type="button"
                         onClick={() => setFormData({ ...formData, image_url: '' })}
-                        className="absolute top-2.5 right-2.5 px-3 py-1.5 rounded-xl bg-red-600/95 hover:bg-red-700 text-white text-xs font-bold shadow-md flex items-center gap-1 cursor-pointer"
+                        className="text-[11px] font-bold text-rose-600 hover:underline cursor-pointer"
                       >
-                        <X className="w-3.5 h-3.5" /> Hapus Foto
+                        Hapus Foto
                       </button>
-                    </div>
-                  ) : imageInputMode === 'upload' ? (
-                    /* Kotak Upload Drag & Drop / Pilih File */
-                    <div
-                      onClick={() => fileInputRef.current?.click()}
-                      onDragOver={(e) => e.preventDefault()}
-                      onDrop={(e) => {
-                        e.preventDefault();
-                        const file = e.dataTransfer.files?.[0];
-                        if (file) handleImageUpload(file);
-                      }}
-                      className="border-2 border-dashed border-blue-300 hover:border-blue-600 bg-blue-50/40 hover:bg-blue-50 rounded-2xl p-6 text-center cursor-pointer transition mb-3"
-                    >
-                      {uploadingImage ? (
-                        <div className="flex flex-col items-center gap-2 py-2">
-                          <Loader2 className="w-7 h-7 text-blue-600 animate-spin" />
-                          <span className="text-xs font-semibold text-blue-700">
-                            Mengunggah foto...
-                          </span>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col items-center gap-2">
-                          <div className="w-11 h-11 rounded-2xl bg-blue-100 text-blue-600 flex items-center justify-center">
-                            <Upload className="w-5 h-5" />
-                          </div>
-                          <p className="text-xs font-bold text-slate-800">
-                            Klik untuk Pilih Foto dari HP / Laptop
-                          </p>
-                          <p className="text-[11px] text-slate-400">
-                            Atau tarik & lepas file JPG, PNG, WEBP (Maks. 5MB)
-                          </p>
-                        </div>
-                      )}
-                    </div>
-                  ) : null}
+                    )}
+                  </div>
 
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    onChange={(e) => {
-                      const file = e.target.files?.[0];
-                      if (file) handleImageUpload(file);
-                    }}
-                    className="hidden"
-                  />
-
-                  {/* Input URL Manual */}
-                  {imageInputMode === 'url' && (
-                    <div className="relative">
-                      <LinkIcon className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                      <input
-                        type="url"
-                        value={formData.image_url}
-                        onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
-                        placeholder="https://contoh.com/foto-sukabumi.jpg"
-                        className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs focus:outline-none focus:ring-2 focus:ring-blue-600"
+                  {formData.image_url ? (
+                    <div className="aspect-[16/9] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200 relative group">
+                      <img
+                        src={formData.image_url}
+                        alt="Preview Sampul"
+                        className="w-full h-full object-cover"
                       />
+                      <span
+                        className={`absolute top-3 left-3 px-2.5 py-1 rounded-full text-[11px] font-bold shadow ${getCategoryBadgeColor(
+                          formData.category
+                        )}`}
+                      >
+                        {formData.category}
+                      </span>
+                      <label className="absolute bottom-3 right-3 px-3 py-1.5 rounded-xl bg-slate-950/75 hover:bg-slate-950 text-white text-[11px] font-bold flex items-center gap-1.5 cursor-pointer backdrop-blur-xs">
+                        <Upload className="w-3.5 h-3.5" />
+                        Ganti Foto
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={handleImageUpload}
+                          className="hidden"
+                        />
+                      </label>
                     </div>
+                  ) : (
+                    <label className="aspect-[16/9] rounded-2xl border-2 border-dashed border-blue-300 bg-blue-50/50 hover:bg-blue-50 transition-all flex flex-col items-center justify-center p-6 text-center cursor-pointer group">
+                      <div className="w-12 h-12 rounded-2xl bg-[#0B63E5] text-white flex items-center justify-center mb-3 shadow-md shadow-blue-600/20 group-hover:scale-105 transition-transform">
+                        {uploadingImage ? (
+                          <Loader2 className="w-6 h-6 animate-spin" />
+                        ) : (
+                          <Upload className="w-6 h-6" />
+                        )}
+                      </div>
+                      <p className="text-xs font-extrabold text-[#0F294A]">
+                        {uploadingImage
+                          ? 'Sedang Mengunggah ke Server...'
+                          : 'Klik untuk Pilih Foto dari Komputer / HP'}
+                      </p>
+                      <p className="text-[11px] text-slate-500 mt-1">
+                        Format JPG, PNG, atau WEBP (Disarankan rasio 16:9)
+                      </p>
+                      <input
+                        type="file"
+                        accept="image/*"
+                        onChange={handleImageUpload}
+                        className="hidden"
+                      />
+                    </label>
                   )}
+
+                  <div>
+                    <p className="text-[11px] font-semibold text-slate-400 mb-1">
+                      Atau masukkan link URL gambar secara manual:
+                    </p>
+                    <input
+                      type="url"
+                      value={formData.image_url}
+                      onChange={(e) => setFormData({ ...formData, image_url: e.target.value })}
+                      placeholder="https://contoh.com/foto-sukabumi.jpg"
+                      className="w-full px-3.5 py-2 rounded-xl border border-slate-200 text-xs outline-none focus:border-[#0B63E5]"
+                    />
+                  </div>
                 </div>
 
-                {/* Kartu 2: Kategori Dinamis, Status & Metadata */}
-                <div className="bg-white rounded-3xl border border-slate-200/80 p-6 shadow-xs space-y-5">
-                  {/* Pengelola Kategori Dinamis */}
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                      Kategori / Rubrik
-                    </label>
-                    <select
-                      value={formData.category}
-                      onChange={(e) => setFormData({ ...formData, category: e.target.value })}
-                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    >
-                      {categories.map((cat) => (
-                        <option key={cat} value={cat}>
-                          {cat}
-                        </option>
-                      ))}
-                    </select>
-
-                    {/* Tambah Kategori Baru */}
-                    <div className="mt-2.5 flex items-center gap-2">
-                      <input
-                        type="text"
-                        placeholder="Buat kategori baru..."
-                        value={newCategoryName}
-                        onChange={(e) => setNewCategoryName(e.target.value)}
-                        className="flex-1 px-3 py-2 rounded-xl border border-slate-200 text-xs focus:outline-none focus:border-blue-600"
-                      />
-                      <button
-                        type="button"
-                        onClick={handleAddCategory}
-                        disabled={addingCategory || !newCategoryName.trim()}
-                        className="px-3 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white text-xs font-bold transition cursor-pointer shrink-0"
-                      >
-                        {addingCategory ? '...' : '+ Tambah'}
-                      </button>
-                    </div>
-
-                    {/* Daftar Kategori Aktif (Bisa Dihapus) */}
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
-                      {categories.map((cat) => (
-                        <span
-                          key={cat}
-                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-slate-100 text-[11px] font-medium text-slate-600"
-                        >
-                          {cat}
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteCategory(cat)}
-                            title={`Hapus kategori ${cat}`}
-                            className="text-slate-400 hover:text-red-600 font-bold ml-0.5 cursor-pointer"
-                          >
-                            ×
-                          </button>
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-
-                  {/* Status Publikasi */}
-                  <div>
-                    <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-2">
-                      Status Tayang
-                    </label>
-                    <select
-                      value={formData.status}
-                      onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                      className="w-full px-4 py-3 rounded-2xl border border-slate-200 bg-white text-sm font-semibold text-slate-800 focus:outline-none focus:ring-2 focus:ring-blue-600"
-                    >
-                      <option value="published">Published (Tayang)</option>
-                      <option value="draft">Draft (Simpan Konsep)</option>
-                    </select>
-                  </div>
-
-                  {/* Lokasi & Penulis */}
-                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-1 gap-4">
+                {/* Kartu Metadata & Pengaturan Tayang */}
+                <div className="p-5 rounded-3xl bg-white border border-slate-200/80 shadow-xs space-y-4">
+                  <div className="grid grid-cols-2 gap-3">
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                        Lokasi Liputan
+                      <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                        Kategori
+                      </label>
+                      <select
+                        value={formData.category}
+                        onChange={(e) =>
+                          setFormData({ ...formData, category: e.target.value })
+                        }
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-white outline-none"
+                      >
+                        <option value="Wisata">Wisata</option>
+                        <option value="Pemerintahan">Pemerintahan</option>
+                        <option value="Pendidikan">Pendidikan</option>
+                        <option value="Olahraga">Olahraga</option>
+                        <option value="Budaya">Budaya</option>
+                        <option value="Teknologi">Teknologi</option>
+                        <option value="Ekonomi">Ekonomi</option>
+                      </select>
+                    </div>
+
+                    <div>
+                      <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                        Status
+                      </label>
+                      <select
+                        value={formData.status}
+                        onChange={(e) =>
+                          setFormData({ ...formData, status: e.target.value })
+                        }
+                        className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-white outline-none"
+                      >
+                        <option value="Published">Published (Tayang)</option>
+                        <option value="Draft">Draft (Simpan Dulu)</option>
+                      </select>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div>
+                      <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                        Lokasi
                       </label>
                       <div className="relative">
-                        <MapPin className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
+                        <MapPin className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
                         <input
                           type="text"
                           value={formData.location}
-                          onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                          placeholder="Sukabumi, Jawa Barat"
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
+                          onChange={(e) =>
+                            setFormData({ ...formData, location: e.target.value })
+                          }
+                          className="w-full pl-8 pr-3 py-2 rounded-xl border border-slate-200 text-xs outline-none"
                         />
                       </div>
                     </div>
 
                     <div>
-                      <label className="block text-xs font-bold uppercase tracking-wider text-slate-500 mb-1.5">
-                        Nama Penulis
+                      <label className="block text-[11px] font-extrabold uppercase text-slate-600 mb-1">
+                        Penulis
                       </label>
-                      <div className="relative">
-                        <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
-                        <input
-                          type="text"
-                          value={formData.author}
-                          onChange={(e) => setFormData({ ...formData, author: e.target.value })}
-                          placeholder="Redaksi Sukabumi"
-                          className="w-full pl-10 pr-4 py-2.5 rounded-xl border border-slate-200 text-xs font-medium focus:outline-none focus:ring-2 focus:ring-blue-600"
-                        />
-                      </div>
+                      <input
+                        type="text"
+                        value={formData.author}
+                        onChange={(e) =>
+                          setFormData({ ...formData, author: e.target.value })
+                        }
+                        className="w-full px-3 py-2 rounded-xl border border-slate-200 text-xs outline-none"
+                      />
                     </div>
                   </div>
 
-                  {/* Opsi Sorotan Beranda */}
-                  <div className="pt-3 border-t border-slate-100 space-y-2.5">
-                    <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                  <div className="pt-2 border-t border-slate-100 space-y-2.5">
+                    <label className="flex items-center gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={formData.is_featured}
+                        checked={formData.featured}
                         onChange={(e) =>
-                          setFormData({ ...formData, is_featured: e.target.checked })
+                          setFormData({ ...formData, featured: e.target.checked })
                         }
-                        className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+                        className="w-4 h-4 rounded text-[#0B63E5]"
                       />
                       Jadikan Berita Utama (Kartu Besar Kiri)
                     </label>
 
-                    <label className="flex items-center gap-2.5 text-xs font-semibold text-slate-700 cursor-pointer">
+                    <label className="flex items-center gap-2.5 text-xs font-bold text-slate-700 cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={formData.is_popular}
+                        checked={formData.isPopular}
                         onChange={(e) =>
-                          setFormData({ ...formData, is_popular: e.target.checked })
+                          setFormData({ ...formData, isPopular: e.target.checked })
                         }
-                        className="w-4 h-4 rounded text-blue-600 focus:ring-blue-500"
+                        className="w-4 h-4 rounded text-[#0B63E5]"
                       />
                       Tampilkan di Berita Terpopuler
                     </label>
                   </div>
 
-                  {/* Tombol Simpan */}
                   <button
                     type="submit"
                     disabled={saving}
-                    className="w-full py-3.5 rounded-2xl bg-blue-600 hover:bg-blue-700 disabled:opacity-60 text-white text-sm font-bold shadow-md transition flex items-center justify-center gap-2 cursor-pointer"
+                    className="w-full py-3.5 rounded-xl bg-[#0B63E5] hover:bg-blue-700 text-white font-extrabold text-sm shadow-lg shadow-blue-600/25 flex items-center justify-center gap-2 transition-all cursor-pointer"
                   >
-                    {saving ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <>
-                        <Check className="w-4 h-4" />
-                        <span>{editingId ? 'Simpan Perubahan' : 'Terbitkan Berita'}</span>
-                      </>
-                    )}
+                    <Check className="w-4 h-4 stroke-[2.5]" />
+                    {saving
+                      ? 'Menyimpan ke Database...'
+                      : editingArticle
+                      ? 'Simpan Perubahan'
+                      : 'Terbitkan Berita Sekarang'}
                   </button>
                 </div>
               </div>
