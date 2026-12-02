@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import { Poppins } from 'next/font/google';
-import { supabase, slugify, formatViews, formatDateIndo } from '../../lib/supabase';
+import { supabase, slugify, formatViews, formatDateIndo } from '../../../lib/supabase';
 import {
   LayoutDashboard,
   FileText,
