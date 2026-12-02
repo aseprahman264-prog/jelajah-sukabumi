@@ -13,9 +13,9 @@ export const metadata: Metadata = {
   description:
     'Portal informasi terpercaya seputar berita terkini, destinasi wisata alam, kuliner khas, dan budaya Kabupaten dan Kota Sukabumi.',
   icons: {
-    icon: '/jelajah-sukabumi.png',
-    shortcut: '/jelajah-sukabumi.png',
-    apple: '/jelajah-sukabumi.png',
+    icon: '/icon.png',
+    shortcut: '/icon.png',
+    apple: '/icon.png',
   },
 };
 
