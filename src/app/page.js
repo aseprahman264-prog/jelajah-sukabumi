@@ -14,6 +14,7 @@ import {
   ArrowRight,
   ChevronLeft,
   ChevronRight,
+  ChevronDown,
   Newspaper,
   Mountain,
   Landmark,
@@ -77,42 +78,41 @@ const HERO_SLIDES = [
 const CATEGORY_STYLES = [
   {
     activeBg: 'bg-emerald-600',
-    iconBox: 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 ring-2 ring-emerald-100',
+    iconBox: 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25',
     badge: 'bg-emerald-600 text-white'
   },
   {
     activeBg: 'bg-orange-600',
-    iconBox: 'bg-orange-600 text-white shadow-md shadow-orange-600/30 ring-2 ring-orange-100',
+    iconBox: 'bg-orange-600 text-white shadow-md shadow-orange-600/25',
     badge: 'bg-orange-600 text-white'
   },
   {
     activeBg: 'bg-violet-600',
-    iconBox: 'bg-violet-600 text-white shadow-md shadow-violet-600/30 ring-2 ring-violet-100',
+    iconBox: 'bg-violet-600 text-white shadow-md shadow-violet-600/25',
     badge: 'bg-violet-600 text-white'
   },
   {
     activeBg: 'bg-rose-600',
-    iconBox: 'bg-rose-600 text-white shadow-md shadow-rose-600/30 ring-2 ring-rose-100',
+    iconBox: 'bg-rose-600 text-white shadow-md shadow-rose-600/25',
     badge: 'bg-rose-600 text-white'
   },
   {
     activeBg: 'bg-sky-600',
-    iconBox: 'bg-sky-600 text-white shadow-md shadow-sky-600/30 ring-2 ring-sky-100',
+    iconBox: 'bg-sky-600 text-white shadow-md shadow-sky-600/25',
     badge: 'bg-sky-600 text-white'
   },
   {
     activeBg: 'bg-amber-600',
-    iconBox: 'bg-amber-600 text-white shadow-md shadow-amber-600/30 ring-2 ring-amber-100',
+    iconBox: 'bg-amber-600 text-white shadow-md shadow-amber-600/25',
     badge: 'bg-amber-600 text-white'
   },
   {
     activeBg: 'bg-indigo-600',
-    iconBox: 'bg-indigo-600 text-white shadow-md shadow-indigo-600/30 ring-2 ring-indigo-100',
+    iconBox: 'bg-indigo-600 text-white shadow-md shadow-indigo-600/25',
     badge: 'bg-indigo-600 text-white'
   }
 ];
 
-/** @param {string} name */
 const getCategoryVisual = (name, index = 0) => {
   const lower = (name || '').toLowerCase();
   let IconComp = Compass;
@@ -131,7 +131,6 @@ const getCategoryVisual = (name, index = 0) => {
   return { IconComp, ...style };
 };
 
-/** @param {string} category */
 const getCategoryBadgeColor = (category) => {
   if (!category) return 'bg-[#0B63E5] text-white';
   let hash = 0;
@@ -141,14 +140,13 @@ const getCategoryBadgeColor = (category) => {
   return CATEGORY_STYLES[Math.abs(hash) % CATEGORY_STYLES.length].badge;
 };
 
-/** @param {{ darkMode: boolean }} props */
 function JelajahSukabumiLogo() {
   return (
     <div className="flex items-center select-none">
       <img
         src="/jelajah-sukabumi.png"
         alt="Jelajah Sukabumi"
-        className="h-10 sm:h-12 w-auto object-contain drop-shadow-xs"
+        className="h-9 sm:h-11 w-auto object-contain"
       />
     </div>
   );
@@ -158,9 +156,7 @@ function HomeContent() {
   const searchParams = useSearchParams();
   const initialCategoryFromUrl = searchParams?.get('kategori') || 'Semua';
 
-  /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
   const [articles, setArticles] = useState([]);
-  /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
   const [dbCategories, setDbCategories] = useState([]);
   const [loading, setLoading] = useState(true);
   const [darkMode, setDarkMode] = useState(false);
@@ -170,12 +166,11 @@ function HomeContent() {
   const [newsletterEmail, setNewsletterEmail] = useState('');
   const [newsletterSuccess, setNewsletterSuccess] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
 
   useEffect(() => {
     const paramCat = searchParams?.get('kategori');
-    if (paramCat) {
-      setActiveNav(paramCat);
-    }
+    if (paramCat) setActiveNav(paramCat);
   }, [searchParams]);
 
   useEffect(() => {
@@ -193,26 +188,26 @@ function HomeContent() {
           .order('created_at', { ascending: true })
       ]);
 
-      if (!articlesRes.error && articlesRes.data) {
-        setArticles(articlesRes.data);
-      }
-      if (!categoriesRes.error && categoriesRes.data) {
-        setDbCategories(categoriesRes.data);
-      }
+      if (!articlesRes.error && articlesRes.data) setArticles(articlesRes.data);
+      if (!categoriesRes.error && categoriesRes.data) setDbCategories(categoriesRes.data);
       setLoading(false);
     }
 
     fetchData();
   }, []);
 
-  // Gabungkan tab "Semua" (Berita Utama) + kategori murni buatan Admin di DB
-  const dynamicCategories = [
+  // Anti-Dobel: jika di DB Admin belum ada "Berita Utama", kita pakai "Semua Berita" sebagai tab pertama
+  const hasBeritaUtamaInDb = dbCategories.some(
+    (c) => c.name?.trim().toLowerCase() === 'berita utama'
+  );
+
+  const floatingCategories = [
     {
       id: 'Semua',
-      name: 'Berita Utama',
+      name: hasBeritaUtamaInDb ? 'Semua Berita' : 'Berita Utama',
       IconComp: Newspaper,
       activeBg: 'bg-[#0B63E5]',
-      iconBox: 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/30 ring-2 ring-blue-100'
+      iconBox: 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/25'
     },
     ...dbCategories.map((cat, idx) => ({
       id: cat.name,
@@ -220,6 +215,10 @@ function HomeContent() {
       ...getCategoryVisual(cat.name, idx)
     }))
   ];
+
+  // Bagi kategori navbar desktop: 5 pertama tampil langsung, sisanya masuk menu "Lainnya"
+  const primaryDesktopNavs = dbCategories.slice(0, 5);
+  const extraDesktopNavs = dbCategories.slice(5);
 
   const filteredArticles = articles.filter((art) => {
     const matchesSearch =
@@ -239,9 +238,7 @@ function HomeContent() {
 
   const middleStackedArticles = !mainFeaturedArticle
     ? []
-    : filteredArticles
-        .filter((a) => a.id !== mainFeaturedArticle.id)
-        .slice(0, 3);
+    : filteredArticles.filter((a) => a.id !== mainFeaturedArticle.id).slice(0, 3);
 
   const extraGridArticles = (() => {
     if (!mainFeaturedArticle) return [];
@@ -264,7 +261,6 @@ function HomeContent() {
 
   const currentHero = HERO_SLIDES[heroIndex];
 
-  /** @param {React.FormEvent} e */
   const handleNewsletterSubmit = (e) => {
     e.preventDefault();
     if (!newsletterEmail.trim()) return;
@@ -279,7 +275,7 @@ function HomeContent() {
         darkMode ? 'bg-slate-950 text-slate-100' : 'bg-[#F4F7FB] text-slate-900'
       }`}
     >
-      {/* NAVBAR RESPONSIVE (100% KATEGORI DARI ADMIN DB) */}
+      {/* NAVBAR BERSIH TANPA SCROLLBAR */}
       <header
         className={`sticky top-0 z-40 border-b transition-colors ${
           darkMode
@@ -288,29 +284,22 @@ function HomeContent() {
         }`}
       >
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-3">
-          <div className="flex items-center gap-5">
-            <button
-              onClick={() => {
-                setActiveNav('Semua');
-                setSearchQuery('');
-                setMobileMenuOpen(false);
-              }}
-              className="cursor-pointer text-left"
-            >
-              <JelajahSukabumiLogo darkMode={darkMode} />
-            </button>
-            <div
-              className={`hidden xl:block h-7 w-[1px] ${
-                darkMode ? 'bg-slate-700' : 'bg-slate-200'
-              }`}
-            />
-          </div>
+          <button
+            onClick={() => {
+              setActiveNav('Semua');
+              setSearchQuery('');
+              setMobileMenuOpen(false);
+            }}
+            className="cursor-pointer shrink-0"
+          >
+            <JelajahSukabumiLogo />
+          </button>
 
-          {/* Menu Desktop Dinamis dari Database */}
-          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5 overflow-x-auto max-w-2xl no-scrollbar">
+          {/* Menu Desktop Rapi + Dropdown Lainnya */}
+          <nav className="hidden lg:flex items-center gap-1">
             <button
               onClick={() => setActiveNav('Semua')}
-              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13.5px] font-semibold transition-all cursor-pointer shrink-0 ${
+              className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                 activeNav === 'Semua'
                   ? 'bg-[#0B63E5] text-white shadow-sm shadow-blue-600/25'
                   : darkMode
@@ -322,13 +311,13 @@ function HomeContent() {
               <span>Beranda</span>
             </button>
 
-            {dbCategories.map((cat) => {
+            {primaryDesktopNavs.map((cat) => {
               const isActive = activeNav === cat.name;
               return (
                 <button
                   key={cat.id}
                   onClick={() => setActiveNav(cat.name)}
-                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13.5px] font-semibold transition-all cursor-pointer shrink-0 ${
+                  className={`px-3.5 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
                     isActive
                       ? 'bg-[#0B63E5] text-white shadow-sm shadow-blue-600/25'
                       : darkMode
@@ -336,28 +325,83 @@ function HomeContent() {
                       : 'text-[#0F294A] hover:text-[#0B63E5] hover:bg-blue-50/70'
                   }`}
                 >
-                  <span>{cat.name}</span>
+                  {cat.name}
                 </button>
               );
             })}
+
+            {extraDesktopNavs.length > 0 && (
+              <div
+                className="relative"
+                onMouseEnter={() => setMoreDropdownOpen(true)}
+                onMouseLeave={() => setMoreDropdownOpen(false)}
+              >
+                <button
+                  onClick={() => setMoreDropdownOpen(!moreDropdownOpen)}
+                  className={`inline-flex items-center gap-1 px-3.5 py-2 rounded-full text-[13px] font-semibold transition-all cursor-pointer whitespace-nowrap ${
+                    extraDesktopNavs.some((c) => c.name === activeNav)
+                      ? 'bg-[#0B63E5] text-white'
+                      : darkMode
+                      ? 'text-slate-300 hover:bg-slate-800'
+                      : 'text-[#0F294A] hover:bg-blue-50/70'
+                  }`}
+                >
+                  <span>Lainnya</span>
+                  <ChevronDown className="w-3.5 h-3.5" />
+                </button>
+
+                {moreDropdownOpen && (
+                  <div
+                    className={`absolute right-0 top-full pt-1.5 w-48 z-50`}
+                  >
+                    <div
+                      className={`rounded-2xl border shadow-xl p-1.5 space-y-0.5 ${
+                        darkMode
+                          ? 'bg-slate-900 border-slate-800'
+                          : 'bg-white border-slate-100'
+                      }`}
+                    >
+                      {extraDesktopNavs.map((cat) => (
+                        <button
+                          key={cat.id}
+                          onClick={() => {
+                            setActiveNav(cat.name);
+                            setMoreDropdownOpen(false);
+                          }}
+                          className={`w-full text-left px-3.5 py-2 rounded-xl text-xs font-bold transition-colors cursor-pointer ${
+                            activeNav === cat.name
+                              ? 'bg-[#0B63E5] text-white'
+                              : darkMode
+                              ? 'text-slate-300 hover:bg-slate-800'
+                              : 'text-slate-700 hover:bg-blue-50 hover:text-[#0B63E5]'
+                          }`}
+                        >
+                          {cat.name}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </nav>
 
           {/* Aksi Kanan */}
-          <div className="flex items-center gap-2 sm:gap-2.5">
-            <div className="relative hidden md:block w-48 lg:w-52">
+          <div className="flex items-center gap-2">
+            <div className="relative hidden md:block w-44 xl:w-52">
               <input
                 type="text"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari berita..."
-                className={`w-full pl-4 pr-9 py-2 rounded-full text-xs sm:text-sm outline-none border transition-all ${
+                className={`w-full pl-3.5 pr-8 py-2 rounded-full text-xs outline-none border transition-all ${
                   darkMode
                     ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-400 focus:border-blue-500'
                     : 'bg-[#F4F7FB] border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:border-[#0B57D0]'
                 }`}
               />
               <Search
-                className={`w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 ${
+                className={`w-3.5 h-3.5 absolute right-3 top-1/2 -translate-y-1/2 ${
                   darkMode ? 'text-slate-400' : 'text-slate-500'
                 }`}
               />
@@ -366,7 +410,7 @@ function HomeContent() {
             <Link
               href="/admin"
               title="Masuk Panel Admin"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-[#0F294A] text-xs font-extrabold shadow-sm transition-all"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-[#0F294A] text-xs font-extrabold shadow-xs transition-all shrink-0"
             >
               <SlidersHorizontal className="w-3.5 h-3.5" />
               <span>Admin</span>
@@ -399,7 +443,7 @@ function HomeContent() {
           </div>
         </div>
 
-        {/* Drawer Menu Mobile Dinamis */}
+        {/* Drawer Menu Mobile */}
         {mobileMenuOpen && (
           <div
             className={`lg:hidden px-4 py-4 border-t space-y-3.5 shadow-lg ${
@@ -481,7 +525,7 @@ function HomeContent() {
               alt="Panorama Sukabumi"
               className="w-full h-full object-cover object-center"
             />
-            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/40 to-slate-950/20 lg:from-slate-950/60 lg:via-slate-950/20 lg:to-transparent" />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/80 via-slate-950/45 to-slate-950/20 lg:from-slate-950/65 lg:via-slate-950/25 lg:to-transparent" />
           </div>
 
           <div
@@ -500,7 +544,7 @@ function HomeContent() {
             />
           </div>
 
-          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[330px] sm:min-h-[380px] lg:h-[405px] pt-8 pb-16 sm:pt-10 sm:pb-16 lg:py-0 flex items-center">
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[300px] sm:min-h-[370px] lg:h-[400px] pt-7 pb-14 sm:pt-10 sm:pb-16 lg:py-0 flex items-center">
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center w-full">
               <div className="lg:col-span-8 text-white z-10 lg:pr-8">
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B63E5] text-[11px] sm:text-xs font-semibold text-white mb-3 sm:mb-4 shadow-md">
@@ -508,12 +552,12 @@ function HomeContent() {
                   {currentHero.badge}
                 </div>
 
-                <h1 className="text-[32px] sm:text-5xl lg:text-[58px] font-black tracking-tight leading-[1.08] mb-2.5 sm:mb-3.5 drop-shadow-[0_3px_12px_rgba(0,0,0,0.65)]">
+                <h1 className="text-[30px] sm:text-5xl lg:text-[56px] font-black tracking-tight leading-[1.08] mb-2.5 sm:mb-3.5 drop-shadow-[0_3px_12px_rgba(0,0,0,0.65)]">
                   <span className="text-white">{currentHero.titleWhite} </span>
                   <span className="text-[#FACC15]">{currentHero.titleYellow}</span>
                 </h1>
 
-                <p className="text-sm sm:text-[19px] lg:text-[20px] font-medium text-slate-100 max-w-xl leading-snug mb-5 sm:mb-7 drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)]">
+                <p className="text-xs sm:text-[18px] lg:text-[19px] font-medium text-slate-100 max-w-xl leading-relaxed mb-5 sm:mb-7 drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)]">
                   {currentHero.subtitle}
                 </p>
 
@@ -531,15 +575,15 @@ function HomeContent() {
               </div>
             </div>
 
-            <div className="absolute bottom-10 sm:bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
+            <div className="absolute bottom-9 sm:bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
               {HERO_SLIDES.map((_, idx) => (
                 <button
                   key={idx}
                   onClick={() => setHeroIndex(idx)}
-                  className={`h-2 sm:h-2.5 rounded-full transition-all cursor-pointer ${
+                  className={`h-2 rounded-full transition-all cursor-pointer ${
                     heroIndex === idx
-                      ? 'w-6 sm:w-7 bg-white shadow'
-                      : 'w-2 sm:w-2.5 bg-white/50 hover:bg-white/80'
+                      ? 'w-6 bg-white shadow'
+                      : 'w-2 bg-white/50 hover:bg-white/80'
                   }`}
                   aria-label={`Slide ${idx + 1}`}
                 />
@@ -569,23 +613,23 @@ function HomeContent() {
           </div>
         </section>
 
-        {/* 2. BAR KATEGORI MENGAMBANG (100% DINAMIS DARI DATABASE ADMIN) */}
+        {/* 2. BAR KATEGORI MENGAMBANG (GRID 4x2 DI HP, GRID RAPI TANPA TERPOTONG DI DESKTOP) */}
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 sm:-mt-10 relative z-20">
           <div
-            className={`rounded-2xl shadow-[0_12px_32px_rgba(15,23,42,0.09)] border p-2 flex items-center gap-2 overflow-x-auto no-scrollbar ${
+            className={`rounded-2xl shadow-[0_12px_32px_rgba(15,23,42,0.09)] border p-2.5 sm:p-2 grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-9 gap-1.5 ${
               darkMode
                 ? 'bg-slate-900 border-slate-800'
                 : 'bg-white border-slate-100'
             }`}
           >
-            {dynamicCategories.map((cat) => {
+            {floatingCategories.map((cat) => {
               const IconComp = cat.IconComp;
               const isSelected = activeNav === cat.id;
               return (
                 <button
                   key={cat.id}
                   onClick={() => setActiveNav(cat.id)}
-                  className={`flex items-center justify-center gap-2.5 px-4 py-2.5 rounded-xl transition-all cursor-pointer group shrink-0 flex-1 min-w-[140px] ${
+                  className={`flex flex-col lg:flex-row items-center justify-center text-center lg:text-left gap-1.5 lg:gap-2 px-1.5 py-2 lg:px-2.5 lg:py-2.5 rounded-xl transition-all cursor-pointer group ${
                     isSelected
                       ? `${cat.activeBg} text-white shadow-md`
                       : darkMode
@@ -594,20 +638,17 @@ function HomeContent() {
                   }`}
                 >
                   <div
-                    className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 overflow-hidden ${
+                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
                       isSelected
                         ? 'bg-white/20 text-white ring-1 ring-white/40'
                         : cat.iconBox
                     }`}
                   >
-                    <span className="absolute -top-3 -right-3 w-7 h-7 rounded-full bg-white/20 pointer-events-none" />
-                    <IconComp className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2] relative z-10" />
+                    <IconComp className="w-4 h-4 stroke-[2.2]" />
                   </div>
-                  <div className="text-left leading-[1.2]">
-                    <span className="block text-[12px] sm:text-[12.5px] font-extrabold whitespace-nowrap">
-                      {cat.name}
-                    </span>
-                  </div>
+                  <span className="text-[10.5px] sm:text-[11.5px] font-extrabold leading-[1.2] line-clamp-2">
+                    {cat.name}
+                  </span>
                 </button>
               );
             })}
@@ -659,7 +700,7 @@ function HomeContent() {
               <Newspaper className="w-10 h-10 text-[#0B57D0] mx-auto mb-2" />
               <h3 className="font-bold text-base">Belum ada berita ditemukan</h3>
               <p className="text-xs text-slate-500 mt-1 mb-4">
-                Silakan tambahkan berita pertama Anda melalui Panel Admin.
+                Silakan tambahkan berita pada kategori ini melalui Panel Admin.
               </p>
               <Link
                 href="/admin"
@@ -942,7 +983,7 @@ function HomeContent() {
             </div>
           )}
 
-          {/* BOTTOM PROMO BANNER RESPONSIVE */}
+          {/* BOTTOM PROMO BANNER */}
           <div className="mt-6 rounded-2xl overflow-hidden bg-[#0B57D0] relative h-auto sm:h-[84px] px-5 py-5 sm:px-8 sm:py-0 flex flex-col sm:flex-row items-center justify-between gap-3.5 shadow-md text-center sm:text-left">
             <img
               src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1400&q=80"
@@ -952,17 +993,6 @@ function HomeContent() {
             <div className="absolute inset-0 bg-gradient-to-r from-[#0B57D0]/95 via-[#0B63E5]/85 to-[#06398A]/95" />
 
             <div className="flex items-center gap-4 text-white z-10">
-              <div className="hidden sm:flex items-center justify-center">
-                <svg width="72" height="38" viewBox="0 0 72 38" fill="none">
-                  <path d="M4 30L22 8L33 22L42 12L58 30H4Z" fill="white" fillOpacity="0.95" />
-                  <path
-                    d="M2 33C16 27 31 27 47 31C55 33 62 32 68 30"
-                    stroke="#FACC15"
-                    strokeWidth="3"
-                    strokeLinecap="round"
-                  />
-                </svg>
-              </div>
               <p className="text-[15px] sm:text-[20px] font-bold italic tracking-tight">
                 Sukabumi, Lebih dari Sekadar Destinasi
               </p>
@@ -970,9 +1000,7 @@ function HomeContent() {
 
             <button
               onClick={() => {
-                if (dbCategories.length > 0) {
-                  setActiveNav(dbCategories[0].name);
-                }
+                if (dbCategories.length > 0) setActiveNav(dbCategories[0].name);
               }}
               className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-[#0F294A] font-extrabold text-xs sm:text-sm shadow transition-all cursor-pointer z-10 shrink-0"
             >
