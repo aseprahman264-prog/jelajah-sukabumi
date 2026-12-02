@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import React, { useState, useEffect, useRef } from 'react';
@@ -7,6 +8,7 @@ import { Poppins } from 'next/font/google';
 import { supabase, formatViews, formatDateIndo } from '../../../lib/supabase';
 import {
   ArrowLeft,
+  ArrowUp,
   Calendar,
   Eye,
   MapPin,
@@ -22,7 +24,10 @@ import {
   Loader2,
   Images,
   X,
-  ZoomIn
+  ZoomIn,
+  Mail,
+  Phone,
+  Globe
 } from 'lucide-react';
 
 const poppins = Poppins({
@@ -620,27 +625,129 @@ export default function ArticleDetailPage() {
         )}
       </main>
 
-      {/* Footer Portal */}
-      <footer className="mt-14 bg-[#0F294A] text-slate-300 border-t border-slate-800">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div>
-            <Link
-              href="/"
-              className="inline-flex items-center bg-white/95 px-3.5 py-2 rounded-2xl shadow-xs mb-2"
-            >
-              <img
-                src="/jelajah-sukabumi.png"
-                alt="Jelajah Sukabumi"
-                className="h-10 w-auto object-contain"
-              />
-            </Link>
-            <p className="text-xs text-slate-400 mt-1">
-              Portal berita, wisata alam, kuliner, dan informasi terkini Kabupaten & Kota Sukabumi.
+      {/* Footer Portal Lengkap */}
+      <footer className="mt-16 bg-[#0F294A] text-slate-300 border-t border-slate-800">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-12 pb-8">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-12 gap-8 pb-10 border-b border-slate-800/90">
+            {/* Kolom 1: Brand & Deskripsi (4 Kolom) */}
+            <div className="lg:col-span-4 space-y-4">
+              <Link
+                href="/"
+                className="inline-flex items-center bg-white/95 px-4 py-2.5 rounded-2xl shadow-sm"
+              >
+                <img
+                  src="/jelajah-sukabumi.png"
+                  alt="Jelajah Sukabumi"
+                  className="h-10 w-auto object-contain"
+                />
+              </Link>
+              <p className="text-xs sm:text-[13px] text-slate-300/90 leading-relaxed text-justify">
+                Portal berita digital, panduan destinasi wisata alam, kekayaan kuliner lokal, dan informasi pembangunan terkini dari seluruh penjuru Kabupaten & Kota Sukabumi.
+              </p>
+              <div className="flex items-center gap-2 pt-1">
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[11px] font-semibold text-amber-300">
+                  <Globe className="w-3.5 h-3.5" />
+                  Liputan Tatar Sunda & Geopark Ciletuh
+                </span>
+              </div>
+            </div>
+
+            {/* Kolom 2: Rubrik & Kategori (3 Kolom) */}
+            <div className="lg:col-span-3 space-y-3">
+              <h4 className="text-sm font-extrabold text-white tracking-wide uppercase">
+                Rubrik & Kategori
+              </h4>
+              <ul className="space-y-2 text-xs text-slate-300">
+                <li>
+                  <Link href="/" className="hover:text-[#FACC15] transition-colors">
+                    Semua Berita Terkini
+                  </Link>
+                </li>
+                {categories.slice(0, 6).map((cat) => (
+                  <li key={cat.id}>
+                    <Link
+                      href={`/?kategori=${encodeURIComponent(cat.name)}`}
+                      className="hover:text-[#FACC15] transition-colors"
+                    >
+                      {cat.name}
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            </div>
+
+            {/* Kolom 3: Tentang & Navigasi (2 Kolom) */}
+            <div className="lg:col-span-2 space-y-3">
+              <h4 className="text-sm font-extrabold text-white tracking-wide uppercase">
+                Informasi
+              </h4>
+              <ul className="space-y-2 text-xs text-slate-300">
+                <li>
+                  <Link href="/" className="hover:text-[#FACC15] transition-colors">
+                    Beranda Utama
+                  </Link>
+                </li>
+                <li>
+                  <Link href="/#berita-section" className="hover:text-[#FACC15] transition-colors">
+                    Berita Terpopuler
+                  </Link>
+                </li>
+                <li>
+                  <span className="text-slate-400">Redaksi & Kontributor</span>
+                </li>
+                <li>
+                  <span className="text-slate-400">Pedoman Media Siber</span>
+                </li>
+                <li>
+                  <span className="text-slate-400">Kerja Sama & Liputan</span>
+                </li>
+              </ul>
+            </div>
+
+            {/* Kolom 4: Kontak Redaksi (3 Kolom) */}
+            <div className="lg:col-span-3 space-y-3">
+              <h4 className="text-sm font-extrabold text-white tracking-wide uppercase">
+                Kontak Redaksi
+              </h4>
+              <ul className="space-y-2.5 text-xs text-slate-300">
+                <li className="flex items-start gap-2.5">
+                  <MapPin className="w-4 h-4 text-[#FACC15] shrink-0 mt-0.5" />
+                  <span>
+                    Jl. Ahmad Yani, Cikole, Kota Sukabumi, Jawa Barat 43111
+                  </span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Mail className="w-4 h-4 text-[#FACC15] shrink-0" />
+                  <span>redaksi@jelajahsukabumi.id</span>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Phone className="w-4 h-4 text-[#FACC15] shrink-0" />
+                  <span>+62 812-3456-7890 (Info Liputan)</span>
+                </li>
+              </ul>
+
+              <div className="pt-2">
+                <button
+                  type="button"
+                  onClick={() => window.scrollTo({ top: 0, behavior: 'smooth' })}
+                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white/10 hover:bg-[#0B63E5] text-white text-xs font-bold transition cursor-pointer"
+                >
+                  <ArrowUp className="w-3.5 h-3.5" />
+                  <span>Kembali ke Atas</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Copyright Bar */}
+          <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-3 text-[11.5px] text-slate-400 text-center sm:text-left">
+            <p>
+              © {new Date().getFullYear()} <span className="text-white font-bold">Jelajah Sukabumi</span>. Hak Cipta Dilindungi Undang-Undang.
+            </p>
+            <p>
+              Portal Informasi & Pariwisata Kabupaten & Kota Sukabumi
             </p>
           </div>
-          <p className="text-xs text-slate-400">
-            © {new Date().getFullYear()} Jelajah Sukabumi. Hak Cipta Dilindungi.
-          </p>
         </div>
       </footer>
     </div>

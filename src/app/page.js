@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 'use client';
 
 import React, { useState, useEffect, Suspense } from 'react';
@@ -175,13 +176,9 @@ function HomeContent() {
   const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
 
   useEffect(() => {
-    const paramCat = searchParams?.get('kategori');
-    if (paramCat) setActiveNav(paramCat);
-  }, [searchParams]);
+    let isMounted = true;
 
-  useEffect(() => {
     async function fetchData() {
-      setLoading(true);
       const [articlesRes, categoriesRes] = await Promise.all([
         supabase
           .from('articles')
@@ -194,12 +191,17 @@ function HomeContent() {
           .order('created_at', { ascending: true })
       ]);
 
+      if (!isMounted) return;
       if (!articlesRes.error && articlesRes.data) setArticles(articlesRes.data);
       if (!categoriesRes.error && categoriesRes.data) setDbCategories(categoriesRes.data);
       setLoading(false);
     }
 
     fetchData();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const floatingCategories = dbCategories.map((cat, idx) => ({
@@ -1003,6 +1005,39 @@ function HomeContent() {
           </div>
         </section>
       </main>
+
+      {/* FOOTER PORTAL */}
+      <footer
+        className={`mt-10 border-t transition-colors ${
+          darkMode
+            ? 'bg-slate-900 border-slate-800 text-slate-300'
+            : 'bg-[#0F294A] border-slate-800 text-slate-300'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-4 text-center sm:text-left">
+          <div>
+            <button
+              onClick={() => {
+                setActiveNav('Semua');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className="inline-flex items-center bg-white/95 px-3.5 py-2 rounded-2xl shadow-xs mb-2 cursor-pointer"
+            >
+              <img
+                src="/jelajah-sukabumi.png"
+                alt="Jelajah Sukabumi"
+                className="h-10 w-auto object-contain"
+              />
+            </button>
+            <p className="text-xs text-slate-400 mt-1">
+              Portal berita, wisata alam, kuliner, dan informasi terkini Kabupaten & Kota Sukabumi.
+            </p>
+          </div>
+          <p className="text-xs text-slate-400">
+            © {new Date().getFullYear()} Jelajah Sukabumi. Hak Cipta Dilindungi.
+          </p>
+        </div>
+      </footer>
     </div>
   );
 }
