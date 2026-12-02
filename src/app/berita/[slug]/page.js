@@ -5,7 +5,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Poppins } from 'next/font/google';
-import { supabase, formatViews, formatDateIndo } from '../../../lib/supabase';
+import { supabase, formatViews, formatDateIndo } from '../../../../lib/supabase';
 import {
   ArrowLeft,
   ArrowUp,
