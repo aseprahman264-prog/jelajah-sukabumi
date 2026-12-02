@@ -28,7 +28,7 @@ import {
   Flame,
   Send,
   Camera,
-  SlidersHorizontal,
+  Lock,
   Menu,
   X,
   Loader2,
@@ -202,14 +202,12 @@ function HomeContent() {
     fetchData();
   }, []);
 
-  // Murni 100% dari tabel categories Supabase (tanpa duplikat Berita Utama statis)
   const floatingCategories = dbCategories.map((cat, idx) => ({
     id: cat.name,
     name: cat.name,
     ...getCategoryVisual(cat.name, idx)
   }));
 
-  // Bagi kategori navbar desktop: 5 pertama tampil langsung, sisanya masuk dropdown "Lainnya"
   const primaryDesktopNavs = dbCategories.slice(0, 5);
   const extraDesktopNavs = dbCategories.slice(5);
 
@@ -268,7 +266,7 @@ function HomeContent() {
         darkMode ? 'bg-slate-950 text-slate-100' : 'bg-[#F4F7FB] text-slate-900'
       }`}
     >
-      {/* NAVBAR BERSIH TANPA SCROLLBAR */}
+      {/* NAVBAR */}
       <header
         className={`sticky top-0 z-40 border-b transition-colors ${
           darkMode
@@ -288,7 +286,7 @@ function HomeContent() {
             <JelajahSukabumiLogo />
           </button>
 
-          {/* Menu Desktop Rapi + Dropdown Lainnya */}
+          {/* Menu Desktop */}
           <nav className="hidden lg:flex items-center gap-1">
             <button
               onClick={() => setActiveNav('Semua')}
@@ -398,13 +396,18 @@ function HomeContent() {
               />
             </div>
 
+            {/* Ikon Gembok Rahasia untuk Admin */}
             <Link
               href="/admin"
-              title="Masuk Panel Admin"
-              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-[#0F294A] text-xs font-extrabold shadow-xs transition-all shrink-0"
+              title="Akses Redaksi"
+              aria-label="Akses Redaksi"
+              className={`w-9 h-9 rounded-full flex items-center justify-center border transition-all shrink-0 ${
+                darkMode
+                  ? 'bg-slate-800 border-slate-700 text-slate-300 hover:text-amber-400 hover:border-amber-400/50'
+                  : 'bg-[#F4F7FB] border-slate-200 text-slate-600 hover:text-[#0B63E5] hover:border-blue-300 hover:bg-blue-50'
+              }`}
             >
-              <SlidersHorizontal className="w-3.5 h-3.5" />
-              <span>Admin</span>
+              <Lock className="w-4 h-4" />
             </Link>
 
             <button
@@ -490,17 +493,6 @@ function HomeContent() {
                   {cat.name}
                 </button>
               ))}
-            </div>
-
-            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
-              <Link
-                href="/admin"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-[#FACC15] text-[#0F294A] text-xs font-extrabold shadow-xs"
-              >
-                <SlidersHorizontal className="w-3.5 h-3.5" />
-                Masuk ke Panel Admin Redaksi
-              </Link>
             </div>
           </div>
         )}
@@ -604,7 +596,7 @@ function HomeContent() {
           </div>
         </section>
 
-        {/* 2. BAR KATEGORI MENGAMBANG (GRID 4 KOLOM DI HP, 8 KOLOM DI DESKTOP, TANPA DUPLIKAT) */}
+        {/* 2. BAR KATEGORI MENGAMBANG */}
         {floatingCategories.length > 0 && (
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 sm:-mt-10 relative z-20">
             <div
@@ -651,7 +643,7 @@ function HomeContent() {
           </div>
         )}
 
-        {/* 3. GRID BERITA 3 KOLOM RESPONSIVE */}
+        {/* 3. GRID BERITA 3 KOLOM */}
         <section
           id="berita-section"
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-7 pb-10"
@@ -693,17 +685,22 @@ function HomeContent() {
                   : 'bg-white border-slate-200'
               }`}
             >
-              <Newspaper className="w-10 h-10 text-[#0B57D0] mx-auto mb-2" />
-              <h3 className="font-bold text-base">Belum ada berita ditemukan</h3>
-              <p className="text-xs text-slate-500 mt-1 mb-4">
-                Silakan tambahkan berita pada kategori ini melalui Panel Admin.
+              <Newspaper className="w-10 h-10 text-[#0B57D0] mx-auto mb-2.5" />
+              <h3 className="font-bold text-base">
+                Belum ada berita pada kategori ini
+              </h3>
+              <p className="text-xs text-slate-500 mt-1 mb-5 max-w-md mx-auto">
+                Artikel untuk kategori atau kata kunci pencarian tersebut belum tersedia saat ini.
               </p>
-              <Link
-                href="/admin"
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#0B63E5] text-white text-xs font-bold"
+              <button
+                onClick={() => {
+                  setActiveNav('Semua');
+                  setSearchQuery('');
+                }}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#0B63E5] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-all cursor-pointer"
               >
-                Buka Panel Admin
-              </Link>
+                Lihat Semua Berita
+              </button>
             </div>
           ) : (
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
