@@ -1,0 +1,994 @@
+'use client';
+
+import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { Poppins } from 'next/font/google';
+import { supabase, formatViews, formatDateIndo } from '../../lib/supabase';
+import {
+  Home,
+  Search,
+  Moon,
+  Sun,
+  MapPin,
+  ArrowRight,
+  ChevronLeft,
+  ChevronRight,
+  Newspaper,
+  Mountain,
+  Landmark,
+  GraduationCap,
+  Trophy,
+  Laptop,
+  Handshake,
+  LayoutGrid,
+  Calendar,
+  Eye,
+  Flame,
+  Send,
+  Camera,
+  SlidersHorizontal,
+  Menu,
+  X,
+  ChevronDown,
+  Loader2
+} from 'lucide-react';
+
+const poppins = Poppins({
+  subsets: ['latin'],
+  weight: ['400', '500', '600', '700', '800', '900'],
+  display: 'swap'
+});
+
+const HERO_SLIDES = [
+  {
+    badge: 'Sukabumi, Jawa Barat',
+    titleWhite: 'Jelajah',
+    titleYellow: 'Sukabumi',
+    subtitle: 'Berita Terkini, Informasi Terpercaya, dan Pesona Negeri di Sukabumi',
+    bgImage:
+      'https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1600&q=80',
+    showcaseImage:
+      'https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?auto=format&fit=crop&w=1000&q=80'
+  },
+  {
+    badge: 'Destinasi Unggulan',
+    titleWhite: 'Pesona',
+    titleYellow: 'Alam & Budaya',
+    subtitle: 'Menyusuri Keindahan Curug, Pantai Selatan, hingga Kearifan Lokal Tatar Sunda',
+    bgImage:
+      'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1600&q=80',
+    showcaseImage:
+      'https://images.unsplash.com/photo-1500382017468-9049fed747ef?auto=format&fit=crop&w=1000&q=80'
+  },
+  {
+    badge: 'Kabar Daerah Terkini',
+    titleWhite: 'Informasi',
+    titleYellow: 'Aktual & Akurat',
+    subtitle: 'Update Pembangunan, Pendidikan, Ekonomi, dan Olahraga Kabupaten & Kota Sukabumi',
+    bgImage:
+      'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?auto=format&fit=crop&w=1600&q=80',
+    showcaseImage:
+      'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=1000&q=80'
+  }
+];
+
+const FLOATING_CATEGORIES = [
+  {
+    id: 'Semua',
+    line1: 'Berita',
+    line2: 'Utama',
+    icon: Newspaper,
+    activeBg: 'bg-[#0B63E5]',
+    iconBox: 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/30 ring-2 ring-blue-100'
+  },
+  {
+    id: 'Wisata',
+    line1: 'Wisata',
+    line2: 'Sukabumi',
+    icon: Mountain,
+    activeBg: 'bg-emerald-600',
+    iconBox: 'bg-emerald-600 text-white shadow-md shadow-emerald-600/30 ring-2 ring-emerald-100'
+  },
+  {
+    id: 'Budaya',
+    line1: 'Budaya',
+    line2: '& Tradisi',
+    icon: Landmark,
+    activeBg: 'bg-orange-600',
+    iconBox: 'bg-orange-600 text-white shadow-md shadow-orange-600/30 ring-2 ring-orange-100'
+  },
+  {
+    id: 'Pendidikan',
+    line1: 'Pendidikan',
+    line2: '',
+    icon: GraduationCap,
+    activeBg: 'bg-violet-600',
+    iconBox: 'bg-violet-600 text-white shadow-md shadow-violet-600/30 ring-2 ring-violet-100'
+  },
+  {
+    id: 'Olahraga',
+    line1: 'Olahraga',
+    line2: '',
+    icon: Trophy,
+    activeBg: 'bg-rose-600',
+    iconBox: 'bg-rose-600 text-white shadow-md shadow-rose-600/30 ring-2 ring-rose-100'
+  },
+  {
+    id: 'Teknologi',
+    line1: 'Teknologi',
+    line2: '',
+    icon: Laptop,
+    activeBg: 'bg-sky-600',
+    iconBox: 'bg-sky-600 text-white shadow-md shadow-sky-600/30 ring-2 ring-sky-100'
+  },
+  {
+    id: 'Ekonomi',
+    line1: 'Ekonomi',
+    line2: '',
+    icon: Handshake,
+    activeBg: 'bg-amber-600',
+    iconBox: 'bg-amber-600 text-white shadow-md shadow-amber-600/30 ring-2 ring-amber-100'
+  },
+  {
+    id: 'Lainnya',
+    line1: 'Lainnya',
+    line2: '',
+    icon: LayoutGrid,
+    activeBg: 'bg-pink-600',
+    iconBox: 'bg-pink-600 text-white shadow-md shadow-pink-600/30 ring-2 ring-pink-100'
+  }
+];
+
+const TOP_NAV_ITEMS = [
+  { id: 'Semua', label: 'Beranda', isHome: true },
+  { id: 'Pemerintahan', label: 'Berita' },
+  { id: 'Wisata', label: 'Wisata' },
+  { id: 'Budaya', label: 'Budaya' },
+  { id: 'Pendidikan', label: 'Pendidikan' },
+  { id: 'Teknologi', label: 'Teknologi' },
+  { id: 'Olahraga', label: 'Olahraga' },
+  { id: 'Ekonomi', label: 'Lainnya', hasDropdown: true }
+];
+
+/** @param {string} category */
+const getCategoryBadgeColor = (category) => {
+  switch (category) {
+    case 'Wisata':
+      return 'bg-emerald-600 text-white';
+    case 'Pemerintahan':
+    case 'Berita':
+      return 'bg-[#0B63E5] text-white';
+    case 'Budaya':
+      return 'bg-orange-600 text-white';
+    case 'Pendidikan':
+      return 'bg-violet-600 text-white';
+    case 'Olahraga':
+      return 'bg-rose-600 text-white';
+    case 'Teknologi':
+      return 'bg-sky-600 text-white';
+    case 'Ekonomi':
+      return 'bg-amber-600 text-white';
+    default:
+      return 'bg-pink-600 text-white';
+  }
+};
+
+/** @param {{ darkMode: boolean }} props */
+function JelajahSukabumiLogo({ darkMode }) {
+  return (
+    <div className="flex items-center gap-2 select-none">
+      <svg
+        width="46"
+        height="32"
+        viewBox="0 0 64 42"
+        fill="none"
+        className="shrink-0 sm:w-[54px] sm:h-[36px]"
+      >
+        <path d="M6 27L21 8L30 20L37 12L51 27H6Z" fill="#0B57D0" />
+        <path d="M21 8L16.5 14L20 15.5L22.5 13L25 15L21 8Z" fill="#E0F2FE" />
+        <path
+          d="M4 32.5C16 25.5 31 25.5 46 29.5C53 31.2 58 30.5 61 28.5C56 34 45 36.5 31 35C18 33.5 10 35.5 4 38V32.5Z"
+          fill="#FACC15"
+        />
+        <path d="M11 38.5C22 35.5 35 36.5 49 38.5C41 40.5 24 41 11 38.5Z" fill="#0B57D0" />
+      </svg>
+      <div className="leading-[1.05]">
+        <span
+          className={`block text-[15px] sm:text-[17px] font-extrabold tracking-tight ${
+            darkMode ? 'text-white' : 'text-[#0F294A]'
+          }`}
+        >
+          Jelajah
+        </span>
+        <span
+          className={`block text-[15px] sm:text-[17px] font-extrabold tracking-tight ${
+            darkMode ? 'text-blue-400' : 'text-[#0F294A]'
+          }`}
+        >
+          Sukabumi
+        </span>
+      </div>
+    </div>
+  );
+}
+
+export default function HomePage() {
+  /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
+  const [articles, setArticles] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [darkMode, setDarkMode] = useState(false);
+  const [activeNav, setActiveNav] = useState('Semua');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [heroIndex, setHeroIndex] = useState(0);
+  const [newsletterEmail, setNewsletterEmail] = useState('');
+  const [newsletterSuccess, setNewsletterSuccess] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+
+  useEffect(() => {
+    async function fetchArticles() {
+      setLoading(true);
+      const { data, error } = await supabase
+        .from('articles')
+        .select('*')
+        .eq('status', 'Published')
+        .order('created_at', { ascending: false });
+
+      if (!error && data) {
+        setArticles(data);
+      }
+      setLoading(false);
+    }
+
+    fetchArticles();
+  }, []);
+
+  const filteredArticles = articles.filter((art) => {
+    const matchesSearch =
+      art.title?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      art.category?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      art.location?.toLowerCase().includes(searchQuery.toLowerCase());
+
+    if (!matchesSearch) return false;
+    if (activeNav === 'Semua') return true;
+    return art.category?.toLowerCase() === activeNav.toLowerCase();
+  });
+
+  const mainFeaturedArticle =
+    filteredArticles.length === 0
+      ? null
+      : filteredArticles.find((a) => a.featured) || filteredArticles[0];
+
+  const middleStackedArticles = !mainFeaturedArticle
+    ? []
+    : filteredArticles
+        .filter((a) => a.id !== mainFeaturedArticle.id)
+        .slice(0, 3);
+
+  const extraGridArticles = (() => {
+    if (!mainFeaturedArticle) return [];
+    const usedIds = new Set([
+      mainFeaturedArticle.id,
+      ...middleStackedArticles.map((a) => a.id)
+    ]);
+    return filteredArticles.filter((a) => !usedIds.has(a.id));
+  })();
+
+  const popularArticles = (() => {
+    const ranked = articles
+      .filter((a) => a.popular_rank !== null && a.popular_rank !== undefined)
+      .sort((a, b) => a.popular_rank - b.popular_rank);
+    if (ranked.length >= 3) return ranked.slice(0, 3);
+    return [...articles]
+      .sort((a, b) => (b.views_count || 0) - (a.views_count || 0))
+      .slice(0, 3);
+  })();
+
+  const currentHero = HERO_SLIDES[heroIndex];
+
+  /** @param {React.FormEvent} e */
+  const handleNewsletterSubmit = (e) => {
+    e.preventDefault();
+    if (!newsletterEmail.trim()) return;
+    setNewsletterSuccess(true);
+    setNewsletterEmail('');
+    setTimeout(() => setNewsletterSuccess(false), 4000);
+  };
+
+  return (
+    <div
+      className={`${poppins.className} min-h-screen flex flex-col overflow-x-hidden transition-colors duration-200 ${
+        darkMode ? 'bg-slate-950 text-slate-100' : 'bg-[#F4F7FB] text-slate-900'
+      }`}
+    >
+      {/* NAVBAR RESPONSIVE */}
+      <header
+        className={`sticky top-0 z-40 border-b transition-colors ${
+          darkMode
+            ? 'bg-slate-900/95 border-slate-800 backdrop-blur'
+            : 'bg-white border-slate-200/80 shadow-[0_2px_12px_rgba(15,23,42,0.04)]'
+        }`}
+      >
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 sm:h-[72px] flex items-center justify-between gap-3">
+          <div className="flex items-center gap-5">
+            <button
+              onClick={() => {
+                setActiveNav('Semua');
+                setSearchQuery('');
+                setMobileMenuOpen(false);
+              }}
+              className="cursor-pointer text-left"
+            >
+              <JelajahSukabumiLogo darkMode={darkMode} />
+            </button>
+            <div
+              className={`hidden xl:block h-7 w-[1px] ${
+                darkMode ? 'bg-slate-700' : 'bg-slate-200'
+              }`}
+            />
+          </div>
+
+          {/* Menu Desktop */}
+          <nav className="hidden lg:flex items-center gap-1 xl:gap-1.5">
+            {TOP_NAV_ITEMS.map((item) => {
+              const isActive = activeNav === item.id;
+              return (
+                <button
+                  key={item.label}
+                  onClick={() => setActiveNav(item.id)}
+                  className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-[13.5px] font-semibold transition-all cursor-pointer ${
+                    isActive
+                      ? 'bg-[#0B63E5] text-white shadow-sm shadow-blue-600/25'
+                      : darkMode
+                      ? 'text-slate-300 hover:text-white hover:bg-slate-800'
+                      : 'text-[#0F294A] hover:text-[#0B63E5] hover:bg-blue-50/70'
+                  }`}
+                >
+                  {item.isHome && <Home className="w-3.5 h-3.5" />}
+                  <span>{item.label}</span>
+                  {item.hasDropdown && <ChevronDown className="w-3.5 h-3.5 opacity-75" />}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Aksi Kanan (Mobile & Desktop) */}
+          <div className="flex items-center gap-2 sm:gap-2.5">
+            <div className="relative hidden md:block w-48 lg:w-56">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari berita..."
+                className={`w-full pl-4 pr-9 py-2 rounded-full text-xs sm:text-sm outline-none border transition-all ${
+                  darkMode
+                    ? 'bg-slate-800 border-slate-700 text-white placeholder-slate-400 focus:border-blue-500'
+                    : 'bg-[#F4F7FB] border-slate-200 text-slate-800 placeholder-slate-400 focus:bg-white focus:border-[#0B57D0]'
+                }`}
+              />
+              <Search
+                className={`w-4 h-4 absolute right-3.5 top-1/2 -translate-y-1/2 ${
+                  darkMode ? 'text-slate-400' : 'text-slate-500'
+                }`}
+              />
+            </div>
+
+            <Link
+              href="/admin"
+              title="Masuk Panel Admin"
+              className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-[#0F294A] text-xs font-extrabold shadow-sm transition-all"
+            >
+              <SlidersHorizontal className="w-3.5 h-3.5" />
+              <span>Admin</span>
+            </Link>
+
+            <button
+              onClick={() => setDarkMode(!darkMode)}
+              title={darkMode ? 'Mode Terang' : 'Mode Gelap'}
+              className={`relative w-9 h-9 rounded-full flex items-center justify-center transition-all cursor-pointer shrink-0 ${
+                darkMode
+                  ? 'bg-amber-400 text-slate-950'
+                  : 'bg-[#0F172A] text-white hover:bg-[#0B57D0]'
+              }`}
+            >
+              {darkMode ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
+              <span className="w-2.5 h-2.5 rounded-full bg-emerald-400 border-2 border-white absolute -bottom-0.5 -right-0.5" />
+            </button>
+
+            <button
+              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
+              aria-label="Buka Menu"
+              className={`lg:hidden w-9 h-9 rounded-xl border flex items-center justify-center shrink-0 ${
+                darkMode
+                  ? 'border-slate-700 text-slate-200 bg-slate-800'
+                  : 'border-slate-200 text-slate-700 bg-slate-50'
+              }`}
+            >
+              {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+            </button>
+          </div>
+        </div>
+
+        {/* Drawer Menu Mobile */}
+        {mobileMenuOpen && (
+          <div
+            className={`lg:hidden px-4 py-4 border-t space-y-3.5 shadow-lg ${
+              darkMode ? 'bg-slate-900 border-slate-800' : 'bg-white border-slate-100'
+            }`}
+          >
+            <div className="relative">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                placeholder="Cari berita atau wisata Sukabumi..."
+                className={`w-full pl-4 pr-10 py-2.5 rounded-full text-sm border outline-none ${
+                  darkMode
+                    ? 'bg-slate-800 border-slate-700 text-white'
+                    : 'bg-slate-50 border-slate-200 text-slate-900'
+                }`}
+              />
+              <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+            </div>
+
+            <div className="flex flex-wrap gap-2">
+              {TOP_NAV_ITEMS.map((item) => (
+                <button
+                  key={item.label}
+                  onClick={() => {
+                    setActiveNav(item.id);
+                    setMobileMenuOpen(false);
+                  }}
+                  className={`px-3.5 py-1.5 rounded-full text-xs font-bold transition-all ${
+                    activeNav === item.id
+                      ? 'bg-[#0B63E5] text-white shadow-xs'
+                      : darkMode
+                      ? 'bg-slate-800 text-slate-300'
+                      : 'bg-slate-100 text-slate-700'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              ))}
+            </div>
+
+            <div className="pt-2 border-t border-slate-100 dark:border-slate-800">
+              <Link
+                href="/admin"
+                onClick={() => setMobileMenuOpen(false)}
+                className="flex items-center justify-center gap-2 w-full py-2.5 rounded-xl bg-[#FACC15] text-[#0F294A] text-xs font-extrabold shadow-xs"
+              >
+                <SlidersHorizontal className="w-3.5 h-3.5" />
+                Masuk ke Panel Admin Redaksi
+              </Link>
+            </div>
+          </div>
+        )}
+      </header>
+
+      {/* MAIN CONTENT */}
+      <main className="flex-1">
+        {/* 1. HERO BANNER RESPONSIVE */}
+        <section className="relative overflow-hidden bg-slate-900 rounded-b-[24px] sm:rounded-b-[36px] shadow-md">
+          <div className="absolute inset-0 lg:w-[74%]">
+            <img
+              src={currentHero.bgImage}
+              alt="Panorama Sukabumi"
+              className="w-full h-full object-cover object-center"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-slate-950/75 via-slate-950/40 to-slate-950/20 lg:from-slate-950/60 lg:via-slate-950/20 lg:to-transparent" />
+          </div>
+
+          <div
+            className="hidden lg:block absolute top-0 right-0 bottom-0 w-[38%] overflow-hidden"
+            style={{ clipPath: 'polygon(18% 0, 100% 0, 100% 100%, 0% 100%)' }}
+          >
+            <img
+              src={currentHero.showcaseImage}
+              alt="Destinasi Sukabumi"
+              className="w-full h-full object-cover object-center"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950/45 via-transparent to-sky-900/15" />
+            <div
+              className="absolute inset-y-0 left-0 w-7 bg-[#0B63E5]/90"
+              style={{ clipPath: 'polygon(72% 0, 100% 0, 28% 100%, 0% 100%)' }}
+            />
+          </div>
+
+          <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 min-h-[330px] sm:min-h-[380px] lg:h-[405px] pt-8 pb-16 sm:pt-10 sm:pb-16 lg:py-0 flex items-center">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center w-full">
+              <div className="lg:col-span-8 text-white z-10 lg:pr-8">
+                <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-[#0B63E5] text-[11px] sm:text-xs font-semibold text-white mb-3 sm:mb-4 shadow-md">
+                  <MapPin className="w-3 h-3 sm:w-3.5 sm:h-3.5" />
+                  {currentHero.badge}
+                </div>
+
+                <h1 className="text-[32px] sm:text-5xl lg:text-[58px] font-black tracking-tight leading-[1.08] mb-2.5 sm:mb-3.5 drop-shadow-[0_3px_12px_rgba(0,0,0,0.65)]">
+                  <span className="text-white">{currentHero.titleWhite} </span>
+                  <span className="text-[#FACC15]">{currentHero.titleYellow}</span>
+                </h1>
+
+                <p className="text-sm sm:text-[19px] lg:text-[20px] font-medium text-slate-100 max-w-xl leading-snug mb-5 sm:mb-7 drop-shadow-[0_2px_8px_rgba(0,0,0,0.75)]">
+                  {currentHero.subtitle}
+                </p>
+
+                <button
+                  onClick={() => {
+                    document
+                      .getElementById('berita-section')
+                      ?.scrollIntoView({ behavior: 'smooth' });
+                  }}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 sm:px-6 sm:py-3 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-[#0F294A] font-extrabold text-xs sm:text-[15px] shadow-lg shadow-slate-950/35 transition-all cursor-pointer"
+                >
+                  <span>Eksplor Berita</span>
+                  <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+                </button>
+              </div>
+            </div>
+
+            {/* Dots Slide */}
+            <div className="absolute bottom-10 sm:bottom-12 left-1/2 -translate-x-1/2 flex items-center gap-2 z-20">
+              {HERO_SLIDES.map((_, idx) => (
+                <button
+                  key={idx}
+                  onClick={() => setHeroIndex(idx)}
+                  className={`h-2 sm:h-2.5 rounded-full transition-all cursor-pointer ${
+                    heroIndex === idx
+                      ? 'w-6 sm:w-7 bg-white shadow'
+                      : 'w-2 sm:w-2.5 bg-white/50 hover:bg-white/80'
+                  }`}
+                  aria-label={`Slide ${idx + 1}`}
+                />
+              ))}
+            </div>
+
+            {/* Panah Kanan Kiri Desktop */}
+            <div className="hidden sm:flex items-center gap-2.5 absolute bottom-12 right-6 lg:right-8 z-20">
+              <button
+                onClick={() =>
+                  setHeroIndex((prev) =>
+                    prev === 0 ? HERO_SLIDES.length - 1 : prev - 1
+                  )
+                }
+                className="w-9 h-9 rounded-full bg-slate-950/55 hover:bg-slate-950/80 text-white border border-white/30 flex items-center justify-center cursor-pointer"
+              >
+                <ChevronLeft className="w-4 h-4" />
+              </button>
+              <button
+                onClick={() =>
+                  setHeroIndex((prev) => (prev + 1) % HERO_SLIDES.length)
+                }
+                className="w-9 h-9 rounded-full bg-slate-950/55 hover:bg-slate-950/80 text-white border border-white/30 flex items-center justify-center cursor-pointer"
+              >
+                <ChevronRight className="w-4 h-4" />
+              </button>
+            </div>
+          </div>
+        </section>
+
+        {/* 2. BAR 8 KATEGORI MENGAMBANG (HORIZONTAL SWIPE DI HP, 8 KOLOM DI DESKTOP) */}
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 sm:-mt-10 relative z-20">
+          <div
+            className={`rounded-2xl shadow-[0_12px_32px_rgba(15,23,42,0.09)] border p-2 flex lg:grid lg:grid-cols-8 gap-1.5 overflow-x-auto no-scrollbar ${
+              darkMode
+                ? 'bg-slate-900 border-slate-800'
+                : 'bg-white border-slate-100'
+            }`}
+          >
+            {FLOATING_CATEGORIES.map((cat) => {
+              const IconComp = cat.icon;
+              const isSelected = activeNav === cat.id;
+              return (
+                <button
+                  key={cat.id}
+                  onClick={() => setActiveNav(cat.id)}
+                  className={`flex items-center justify-start lg:justify-center gap-2.5 px-3 py-2 sm:px-2.5 sm:py-2.5 rounded-xl transition-all cursor-pointer group shrink-0 min-w-[126px] lg:min-w-0 ${
+                    isSelected
+                      ? `${cat.activeBg} text-white shadow-md`
+                      : darkMode
+                      ? 'hover:bg-slate-800/80 text-slate-200'
+                      : 'hover:bg-slate-50 text-[#0F294A]'
+                  }`}
+                >
+                  <div
+                    className={`relative w-9 h-9 sm:w-10 sm:h-10 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 overflow-hidden ${
+                      isSelected
+                        ? 'bg-white/20 text-white ring-1 ring-white/40'
+                        : cat.iconBox
+                    }`}
+                  >
+                    <span className="absolute -top-3 -right-3 w-7 h-7 rounded-full bg-white/20 pointer-events-none" />
+                    <IconComp className="w-4 h-4 sm:w-5 sm:h-5 stroke-[2.2] relative z-10" />
+                  </div>
+                  <div className="text-left leading-[1.2]">
+                    <span className="block text-[11.5px] sm:text-[12px] font-extrabold whitespace-nowrap">
+                      {cat.line1}
+                    </span>
+                    {cat.line2 && (
+                      <span className="block text-[11.5px] sm:text-[12px] font-extrabold whitespace-nowrap">
+                        {cat.line2}
+                      </span>
+                    )}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* 3. GRID BERITA 3 KOLOM RESPONSIVE */}
+        <section
+          id="berita-section"
+          className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-7 pb-10"
+        >
+          {/* Indikator Filter Aktif */}
+          {(activeNav !== 'Semua' || searchQuery) && (
+            <div className="mb-5 flex items-center justify-between gap-2 bg-blue-50 border border-blue-200 px-3.5 py-2.5 rounded-xl text-slate-900">
+              <p className="text-xs font-semibold truncate">
+                Kategori:{' '}
+                <span className="font-extrabold text-[#0B57D0]">{activeNav}</span>
+                {searchQuery && (
+                  <>
+                    {' '}
+                    • Cari: <span className="font-bold">"{searchQuery}"</span>
+                  </>
+                )}
+              </p>
+              <button
+                onClick={() => {
+                  setActiveNav('Semua');
+                  setSearchQuery('');
+                }}
+                className="text-xs font-extrabold text-[#0B57D0] hover:underline shrink-0 cursor-pointer"
+              >
+                Reset
+              </button>
+            </div>
+          )}
+
+          {loading ? (
+            <div className="py-16 flex flex-col items-center justify-center text-slate-500">
+              <Loader2 className="w-8 h-8 animate-spin text-[#0B63E5] mb-2" />
+              <p className="text-sm font-semibold">Memuat berita Jelajah Sukabumi...</p>
+            </div>
+          ) : filteredArticles.length === 0 ? (
+            <div
+              className={`rounded-2xl p-8 sm:p-12 text-center border ${
+                darkMode
+                  ? 'bg-slate-900 border-slate-800'
+                  : 'bg-white border-slate-200'
+              }`}
+            >
+              <Newspaper className="w-10 h-10 text-[#0B57D0] mx-auto mb-2" />
+              <h3 className="font-bold text-base">Belum ada berita ditemukan</h3>
+              <p className="text-xs text-slate-500 mt-1 mb-4">
+                Silakan tambahkan berita pertama Anda melalui Panel Admin.
+              </p>
+              <Link
+                href="/admin"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#0B63E5] text-white text-xs font-bold"
+              >
+                Buka Panel Admin
+              </Link>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
+              {/* KOLOM KIRI: BERITA UTAMA BESAR */}
+              {mainFeaturedArticle && (
+                <div className="lg:col-span-5 flex">
+                  <Link
+                    href={`/berita/${mainFeaturedArticle.slug}`}
+                    className="relative w-full h-[300px] sm:h-[400px] lg:h-[440px] rounded-2xl overflow-hidden shadow-md group bg-slate-900 block"
+                  >
+                    <img
+                      src={
+                        mainFeaturedArticle.image_url ||
+                        'https://images.unsplash.com/photo-1432405972618-c60b0225b8f9?auto=format&fit=crop&w=1200&q=80'
+                      }
+                      alt={mainFeaturedArticle.title}
+                      className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-slate-950/90 via-slate-950/35 to-transparent" />
+
+                    <div className="absolute top-3.5 left-3.5 sm:top-4 sm:left-4">
+                      <span
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 sm:px-3.5 sm:py-1.5 rounded-full text-[11px] sm:text-xs font-bold shadow ${getCategoryBadgeColor(
+                          mainFeaturedArticle.category
+                        )}`}
+                      >
+                        <Mountain className="w-3.5 h-3.5" />
+                        {mainFeaturedArticle.category}
+                      </span>
+                    </div>
+
+                    <div className="absolute bottom-4 left-4 right-4 sm:bottom-5 sm:left-5 sm:right-5 flex items-end justify-between gap-3">
+                      <div className="text-white">
+                        <h2 className="text-lg sm:text-[22px] font-extrabold leading-snug mb-2 group-hover:text-[#FACC15] transition-colors line-clamp-3">
+                          {mainFeaturedArticle.title}
+                        </h2>
+                        <div className="flex items-center gap-2.5 text-[11px] sm:text-xs text-slate-200 font-medium">
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="w-3.5 h-3.5 text-slate-300" />
+                            {formatDateIndo(mainFeaturedArticle.created_at)}
+                          </span>
+                          <span className="opacity-50">|</span>
+                          <span className="inline-flex items-center gap-1">
+                            <Eye className="w-3.5 h-3.5 text-slate-300" />
+                            {formatViews(mainFeaturedArticle.views_count)}
+                          </span>
+                        </div>
+                      </div>
+
+                      <span className="w-9 h-9 sm:w-10 sm:h-10 rounded-full border border-white/70 bg-white/10 group-hover:bg-[#FACC15] group-hover:border-[#FACC15] group-hover:text-[#0F294A] text-white flex items-center justify-center shrink-0 transition-all">
+                        <ArrowRight className="w-4 h-4" />
+                      </span>
+                    </div>
+                  </Link>
+                </div>
+              )}
+
+              {/* KOLOM TENGAH: 3 KARTU BERITA STACKED */}
+              <div className="lg:col-span-4 flex flex-col justify-between gap-3 sm:gap-3.5">
+                {middleStackedArticles.map((item) => (
+                  <Link
+                    key={item.id}
+                    href={`/berita/${item.slug}`}
+                    className={`p-2.5 sm:p-3 rounded-2xl border shadow-[0_2px_10px_rgba(15,23,42,0.03)] hover:shadow-md transition-all flex items-center gap-3 sm:gap-3.5 group ${
+                      darkMode
+                        ? 'bg-slate-900 border-slate-800 hover:border-blue-700'
+                        : 'bg-white border-slate-100 hover:border-blue-200'
+                    }`}
+                  >
+                    <div className="w-[96px] h-[86px] sm:w-[125px] sm:h-[105px] rounded-xl overflow-hidden shrink-0 bg-slate-200">
+                      <img
+                        src={
+                          item.image_url ||
+                          'https://images.unsplash.com/photo-1577495508048-b635879837f1?auto=format&fit=crop&w=900&q=80'
+                        }
+                        alt={item.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span
+                        className={`inline-block px-2 py-0.5 sm:px-2.5 rounded-full text-[10px] sm:text-[11px] font-bold mb-1 sm:mb-1.5 ${getCategoryBadgeColor(
+                          item.category
+                        )}`}
+                      >
+                        {item.category}
+                      </span>
+                      <h3
+                        className={`text-[12.5px] sm:text-[13px] font-extrabold leading-snug line-clamp-2 mb-1.5 sm:mb-2 group-hover:text-[#0B63E5] transition-colors ${
+                          darkMode ? 'text-slate-100' : 'text-[#0F294A]'
+                        }`}
+                      >
+                        {item.title}
+                      </h3>
+                      <div className="flex items-center gap-2 text-[10.5px] sm:text-[11px] text-slate-400 font-medium">
+                        <span className="inline-flex items-center gap-1">
+                          <Calendar className="w-3 h-3" />
+                          {formatDateIndo(item.created_at)}
+                        </span>
+                        <span>|</span>
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="w-3 h-3" />
+                          {formatViews(item.views_count)}
+                        </span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+
+              {/* KOLOM KANAN: BERITA TERPOPULER + NEWSLETTER */}
+              <div className="lg:col-span-3 flex flex-col justify-between gap-4">
+                <div
+                  className={`rounded-2xl overflow-hidden border shadow-[0_4px_16px_rgba(15,23,42,0.05)] ${
+                    darkMode
+                      ? 'bg-slate-900 border-slate-800'
+                      : 'bg-white border-slate-100'
+                  }`}
+                >
+                  <div className="bg-[#0B4F9F] px-4 py-3 flex items-center justify-between text-white">
+                    <div className="flex items-center gap-1.5 font-extrabold text-sm">
+                      <Flame className="w-4 h-4 text-orange-400 fill-orange-400" />
+                      <span>Berita Terpopuler</span>
+                    </div>
+                    <button
+                      onClick={() => setActiveNav('Semua')}
+                      className="text-[11px] font-semibold text-blue-100 hover:text-white inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      Lihat Semua
+                      <ArrowRight className="w-3 h-3" />
+                    </button>
+                  </div>
+
+                  <div className="p-3.5 space-y-3">
+                    {popularArticles.map((pop, idx) => (
+                      <Link
+                        key={pop.id}
+                        href={`/berita/${pop.slug}`}
+                        className="flex items-center gap-2.5 group"
+                      >
+                        <span className="w-5 h-5 rounded-full bg-blue-100 text-[#0B63E5] font-extrabold text-[11px] flex items-center justify-center shrink-0">
+                          {idx + 1}
+                        </span>
+                        <img
+                          src={
+                            pop.image_url ||
+                            'https://images.unsplash.com/photo-1518548419970-58e3b4079ab2?auto=format&fit=crop&w=900&q=80'
+                          }
+                          alt={pop.title}
+                          className="w-14 h-11 rounded-lg object-cover shrink-0 bg-slate-200"
+                        />
+                        <div className="min-w-0 flex-1">
+                          <h4
+                            className={`text-xs font-bold leading-snug line-clamp-2 group-hover:text-[#0B63E5] transition-colors ${
+                              darkMode ? 'text-slate-100' : 'text-[#0F294A]'
+                            }`}
+                          >
+                            {pop.title}
+                          </h4>
+                          <p className="text-[10.5px] text-slate-400 font-medium mt-0.5">
+                            {formatViews(pop.views_count)} dibaca
+                          </p>
+                        </div>
+                      </Link>
+                    ))}
+                  </div>
+                </div>
+
+                {/* Newsletter */}
+                <div
+                  className={`rounded-2xl p-4 border relative overflow-hidden ${
+                    darkMode
+                      ? 'bg-slate-900 border-slate-800'
+                      : 'bg-[#EFF6FF] border-blue-100'
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2 mb-3">
+                    <div className="flex items-start gap-2.5">
+                      <div className="w-8 h-8 rounded-full bg-[#0B63E5] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
+                        <Send className="w-3.5 h-3.5" />
+                      </div>
+                      <div>
+                        <h4
+                          className={`text-sm font-extrabold leading-tight ${
+                            darkMode ? 'text-white' : 'text-[#0F294A]'
+                          }`}
+                        >
+                          Berlangganan Newsletter
+                        </h4>
+                        <p
+                          className={`text-[11px] leading-snug mt-0.5 ${
+                            darkMode ? 'text-slate-400' : 'text-slate-600'
+                          }`}
+                        >
+                          Dapatkan update berita terbaru dari Jelajah Sukabumi langsung ke email Anda.
+                        </p>
+                      </div>
+                    </div>
+                    <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-[#0B63E5] flex items-center justify-center shrink-0">
+                      <Camera className="w-5 h-5" />
+                    </div>
+                  </div>
+
+                  {newsletterSuccess ? (
+                    <p className="text-xs font-bold text-emerald-600 py-2">
+                      Berhasil berlangganan! Terima kasih.
+                    </p>
+                  ) : (
+                    <form onSubmit={handleNewsletterSubmit} className="flex items-center gap-1.5">
+                      <input
+                        type="email"
+                        required
+                        value={newsletterEmail}
+                        onChange={(e) => setNewsletterEmail(e.target.value)}
+                        placeholder="Masukkan email Anda..."
+                        className={`flex-1 min-w-0 px-3 py-2 rounded-xl text-xs outline-none border ${
+                          darkMode
+                            ? 'bg-slate-800 border-slate-700 text-white'
+                            : 'bg-white border-blue-200/80 text-slate-800'
+                        }`}
+                      />
+                      <button
+                        type="submit"
+                        aria-label="Kirim"
+                        className="w-9 h-9 rounded-xl bg-[#0B63E5] hover:bg-blue-700 text-white flex items-center justify-center shrink-0 shadow-sm cursor-pointer"
+                      >
+                        <Send className="w-3.5 h-3.5" />
+                      </button>
+                    </form>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* ARTIKEL TAMBAHAN */}
+          {extraGridArticles.length > 0 && (
+            <div className="mt-8">
+              <h3 className="text-base sm:text-lg font-extrabold mb-4">
+                Kabar & Destinasi Lainnya
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
+                {extraGridArticles.map((art) => (
+                  <Link
+                    key={art.id}
+                    href={`/berita/${art.slug}`}
+                    className={`rounded-2xl overflow-hidden border shadow-sm hover:shadow-md transition-all group block ${
+                      darkMode
+                        ? 'bg-slate-900 border-slate-800'
+                        : 'bg-white border-slate-100'
+                    }`}
+                  >
+                    <div className="aspect-[16/9] overflow-hidden bg-slate-200 relative">
+                      <img
+                        src={art.image_url}
+                        alt={art.title}
+                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                      />
+                      <span
+                        className={`absolute top-3 left-3 px-2.5 py-0.5 rounded-full text-[11px] font-bold ${getCategoryBadgeColor(
+                          art.category
+                        )}`}
+                      >
+                        {art.category}
+                      </span>
+                    </div>
+                    <div className="p-4">
+                      <h4 className="font-extrabold text-sm line-clamp-2 mb-1.5 group-hover:text-[#0B57D0]">
+                        {art.title}
+                      </h4>
+                      <p className="text-xs text-slate-500 line-clamp-2 mb-3">
+                        {art.excerpt}
+                      </p>
+                      <div className="flex items-center justify-between text-[11px] text-slate-400">
+                        <span>{formatDateIndo(art.created_at)}</span>
+                        <span>{formatViews(art.views_count)} dibaca</span>
+                      </div>
+                    </div>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* BOTTOM PROMO BANNER RESPONSIVE */}
+          <div className="mt-6 rounded-2xl overflow-hidden bg-[#0B57D0] relative h-auto sm:h-[84px] px-5 py-5 sm:px-8 sm:py-0 flex flex-col sm:flex-row items-center justify-between gap-3.5 shadow-md text-center sm:text-left">
+            <img
+              src="https://images.unsplash.com/photo-1506744038136-46273834b3fb?auto=format&fit=crop&w=1400&q=80"
+              alt="Panorama Sukabumi"
+              className="absolute inset-0 w-full h-full object-cover opacity-25 mix-blend-luminosity"
+            />
+            <div className="absolute inset-0 bg-gradient-to-r from-[#0B57D0]/95 via-[#0B63E5]/85 to-[#06398A]/95" />
+
+            <div className="flex items-center gap-4 text-white z-10">
+              <div className="hidden sm:flex items-center justify-center">
+                <svg width="72" height="38" viewBox="0 0 72 38" fill="none">
+                  <path d="M4 30L22 8L33 22L42 12L58 30H4Z" fill="white" fillOpacity="0.95" />
+                  <path
+                    d="M2 33C16 27 31 27 47 31C55 33 62 32 68 30"
+                    stroke="#FACC15"
+                    strokeWidth="3"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </div>
+              <p className="text-[15px] sm:text-[20px] font-bold italic tracking-tight">
+                Sukabumi, Lebih dari Sekadar Destinasi
+              </p>
+            </div>
+
+            <button
+              onClick={() => setActiveNav('Wisata')}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#FACC15] hover:bg-[#EAB308] text-[#0F294A] font-extrabold text-xs sm:text-sm shadow transition-all cursor-pointer z-10 shrink-0"
+            >
+              <span>Jelajahi Sekarang</span>
+              <ArrowRight className="w-4 h-4 stroke-[2.5]" />
+            </button>
+          </div>
+        </section>
+      </main>
+    </div>
+  );
+}
