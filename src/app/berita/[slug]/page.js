@@ -241,7 +241,7 @@ function ArticleDetailContent() {
   const formattedBlocks = formatSmartArticleContent(article.content);
 
   return (
-    <div className={`${poppins.className} min-h-screen bg-[#F4F7FB] text-slate-800 flex flex-col`}>
+<div className={`${poppins.className} min-h-screen bg-[#F4F7FB] text-slate-800 flex flex-col`}>
       {/* Header Navigasi */}
       <header className="sticky top-0 z-40 bg-white/95 backdrop-blur border-b border-slate-200/80 shadow-xs">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
@@ -254,9 +254,12 @@ function ArticleDetailContent() {
               <span>Kembali ke Beranda</span>
             </Link>
             <span className="hidden md:inline-block text-slate-300">|</span>
-            <Link href="/" className="hidden md:flex items-center gap-2 font-black text-[#0F294A] text-base">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#FACC15]" />
-              Jelajah <span className="text-[#0B63E5]">Sukabumi</span>
+            <Link href="/" className="hidden md:flex items-center select-none">
+              <img
+                src="/jelajah-sukabumi.png"
+                alt="Jelajah Sukabumi"
+                className="h-10 w-auto object-contain"
+              />
             </Link>
           </div>
 
@@ -683,13 +686,19 @@ function ArticleDetailContent() {
         )}
       </main>
 
-      {/* Footer Portal */}
+     {/* Footer Portal */}
       <footer className="mt-14 bg-[#0F294A] text-slate-300 border-t border-slate-800">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 flex flex-col sm:flex-row items-center justify-between gap-4">
           <div>
-            <Link href="/" className="text-lg font-black text-white flex items-center gap-2">
-              <span className="w-2.5 h-2.5 rounded-full bg-[#FACC15]" />
-              Jelajah <span className="text-[#60A5FA]">Sukabumi</span>
+            <Link
+              href="/"
+              className="inline-flex items-center bg-white/95 px-3.5 py-2 rounded-2xl shadow-xs mb-2"
+            >
+              <img
+                src="/jelajah-sukabumi.png"
+                alt="Jelajah Sukabumi"
+                className="h-10 w-auto object-contain"
+              />
             </Link>
             <p className="text-xs text-slate-400 mt-1">
               Portal berita, wisata alam, kuliner, dan informasi terkini Kabupaten & Kota Sukabumi.

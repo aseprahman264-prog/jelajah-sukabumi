@@ -142,40 +142,14 @@ const getCategoryBadgeColor = (category) => {
 };
 
 /** @param {{ darkMode: boolean }} props */
-function JelajahSukabumiLogo({ darkMode }) {
+function JelajahSukabumiLogo() {
   return (
-    <div className="flex items-center gap-2 select-none">
-      <svg
-        width="46"
-        height="32"
-        viewBox="0 0 64 42"
-        fill="none"
-        className="shrink-0 sm:w-[54px] sm:h-[36px]"
-      >
-        <path d="M6 27L21 8L30 20L37 12L51 27H6Z" fill="#0B57D0" />
-        <path d="M21 8L16.5 14L20 15.5L22.5 13L25 15L21 8Z" fill="#E0F2FE" />
-        <path
-          d="M4 32.5C16 25.5 31 25.5 46 29.5C53 31.2 58 30.5 61 28.5C56 34 45 36.5 31 35C18 33.5 10 35.5 4 38V32.5Z"
-          fill="#FACC15"
-        />
-        <path d="M11 38.5C22 35.5 35 36.5 49 38.5C41 40.5 24 41 11 38.5Z" fill="#0B57D0" />
-      </svg>
-      <div className="leading-[1.05]">
-        <span
-          className={`block text-[15px] sm:text-[17px] font-extrabold tracking-tight ${
-            darkMode ? 'text-white' : 'text-[#0F294A]'
-          }`}
-        >
-          Jelajah
-        </span>
-        <span
-          className={`block text-[15px] sm:text-[17px] font-extrabold tracking-tight ${
-            darkMode ? 'text-blue-400' : 'text-[#0F294A]'
-          }`}
-        >
-          Sukabumi
-        </span>
-      </div>
+    <div className="flex items-center select-none">
+      <img
+        src="/jelajah-sukabumi.png"
+        alt="Jelajah Sukabumi"
+        className="h-10 sm:h-12 w-auto object-contain drop-shadow-xs"
+      />
     </div>
   );
 }
