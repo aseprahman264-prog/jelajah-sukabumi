@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import { Poppins } from 'next/font/google';
@@ -36,7 +36,7 @@ const poppins = Poppins({
   display: 'swap'
 });
 
-export default function ArticleDetailPage() {
+function ArticleDetailContent() {
   const params = useParams();
   const slug = Array.isArray(params?.slug) ? params.slug[0] : params?.slug;
 
@@ -751,5 +751,22 @@ export default function ArticleDetailPage() {
         </div>
       </footer>
     </div>
+  );
+}
+
+export default function ArticleDetailPage() {
+  return (
+    <Suspense
+      fallback={
+        <div
+          className={`${poppins.className} min-h-screen bg-[#F4F7FB] flex flex-col items-center justify-center text-slate-600`}
+        >
+          <Loader2 className="w-9 h-9 animate-spin text-[#0B63E5] mb-3" />
+          <p className="text-sm font-bold">Memuat berita lengkap...</p>
+        </div>
+      }
+    >
+      <ArticleDetailContent />
+    </Suspense>
   );
 }
