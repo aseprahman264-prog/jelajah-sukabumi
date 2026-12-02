@@ -77,6 +77,11 @@ const HERO_SLIDES = [
 
 const CATEGORY_STYLES = [
   {
+    activeBg: 'bg-[#0B63E5]',
+    iconBox: 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/25',
+    badge: 'bg-[#0B63E5] text-white'
+  },
+  {
     activeBg: 'bg-emerald-600',
     iconBox: 'bg-emerald-600 text-white shadow-md shadow-emerald-600/25',
     badge: 'bg-emerald-600 text-white'
@@ -117,14 +122,15 @@ const getCategoryVisual = (name, index = 0) => {
   const lower = (name || '').toLowerCase();
   let IconComp = Compass;
 
-  if (lower.includes('wisata') || lower.includes('alam')) IconComp = Mountain;
+  if (lower.includes('berita utama') || lower.includes('berita')) IconComp = Newspaper;
+  else if (lower.includes('wisata') || lower.includes('alam')) IconComp = Mountain;
   else if (lower.includes('budaya') || lower.includes('seni')) IconComp = Landmark;
   else if (lower.includes('pendidikan') || lower.includes('sekolah')) IconComp = GraduationCap;
   else if (lower.includes('olahraga') || lower.includes('sport')) IconComp = Trophy;
   else if (lower.includes('teknologi') || lower.includes('digital')) IconComp = Laptop;
   else if (lower.includes('ekonomi') || lower.includes('umkm')) IconComp = Handshake;
   else if (lower.includes('kuliner') || lower.includes('makan')) IconComp = Utensils;
-  else if (lower.includes('berita') || lower.includes('pemerintah')) IconComp = Newspaper;
+  else if (lower.includes('pemerintah')) IconComp = Landmark;
   else IconComp = LayoutGrid;
 
   const style = CATEGORY_STYLES[index % CATEGORY_STYLES.length];
@@ -196,27 +202,14 @@ function HomeContent() {
     fetchData();
   }, []);
 
-  // Anti-Dobel: jika di DB Admin belum ada "Berita Utama", kita pakai "Semua Berita" sebagai tab pertama
-  const hasBeritaUtamaInDb = dbCategories.some(
-    (c) => c.name?.trim().toLowerCase() === 'berita utama'
-  );
+  // Murni 100% dari tabel categories Supabase (tanpa duplikat Berita Utama statis)
+  const floatingCategories = dbCategories.map((cat, idx) => ({
+    id: cat.name,
+    name: cat.name,
+    ...getCategoryVisual(cat.name, idx)
+  }));
 
-  const floatingCategories = [
-    {
-      id: 'Semua',
-      name: hasBeritaUtamaInDb ? 'Semua Berita' : 'Berita Utama',
-      IconComp: Newspaper,
-      activeBg: 'bg-[#0B63E5]',
-      iconBox: 'bg-[#0B63E5] text-white shadow-md shadow-blue-600/25'
-    },
-    ...dbCategories.map((cat, idx) => ({
-      id: cat.name,
-      name: cat.name,
-      ...getCategoryVisual(cat.name, idx)
-    }))
-  ];
-
-  // Bagi kategori navbar desktop: 5 pertama tampil langsung, sisanya masuk menu "Lainnya"
+  // Bagi kategori navbar desktop: 5 pertama tampil langsung, sisanya masuk dropdown "Lainnya"
   const primaryDesktopNavs = dbCategories.slice(0, 5);
   const extraDesktopNavs = dbCategories.slice(5);
 
@@ -227,7 +220,7 @@ function HomeContent() {
       art.location?.toLowerCase().includes(searchQuery.toLowerCase());
 
     if (!matchesSearch) return false;
-    if (activeNav === 'Semua') return true;
+    if (activeNav === 'Semua' || activeNav.toLowerCase() === 'berita utama') return true;
     return art.category?.toLowerCase() === activeNav.toLowerCase();
   });
 
@@ -351,9 +344,7 @@ function HomeContent() {
                 </button>
 
                 {moreDropdownOpen && (
-                  <div
-                    className={`absolute right-0 top-full pt-1.5 w-48 z-50`}
-                  >
+                  <div className="absolute right-0 top-full pt-1.5 w-48 z-50">
                     <div
                       className={`rounded-2xl border shadow-xl p-1.5 space-y-0.5 ${
                         darkMode
@@ -613,54 +604,59 @@ function HomeContent() {
           </div>
         </section>
 
-        {/* 2. BAR KATEGORI MENGAMBANG (GRID 4x2 DI HP, GRID RAPI TANPA TERPOTONG DI DESKTOP) */}
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 sm:-mt-10 relative z-20">
-          <div
-            className={`rounded-2xl shadow-[0_12px_32px_rgba(15,23,42,0.09)] border p-2.5 sm:p-2 grid grid-cols-4 sm:grid-cols-5 lg:grid-cols-9 gap-1.5 ${
-              darkMode
-                ? 'bg-slate-900 border-slate-800'
-                : 'bg-white border-slate-100'
-            }`}
-          >
-            {floatingCategories.map((cat) => {
-              const IconComp = cat.IconComp;
-              const isSelected = activeNav === cat.id;
-              return (
-                <button
-                  key={cat.id}
-                  onClick={() => setActiveNav(cat.id)}
-                  className={`flex flex-col lg:flex-row items-center justify-center text-center lg:text-left gap-1.5 lg:gap-2 px-1.5 py-2 lg:px-2.5 lg:py-2.5 rounded-xl transition-all cursor-pointer group ${
-                    isSelected
-                      ? `${cat.activeBg} text-white shadow-md`
-                      : darkMode
-                      ? 'hover:bg-slate-800/80 text-slate-200'
-                      : 'hover:bg-slate-50 text-[#0F294A]'
-                  }`}
-                >
-                  <div
-                    className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+        {/* 2. BAR KATEGORI MENGAMBANG (GRID 4 KOLOM DI HP, 8 KOLOM DI DESKTOP, TANPA DUPLIKAT) */}
+        {floatingCategories.length > 0 && (
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 -mt-7 sm:-mt-10 relative z-20">
+            <div
+              className={`rounded-2xl shadow-[0_12px_32px_rgba(15,23,42,0.09)] border p-2.5 sm:p-2 grid grid-cols-4 lg:grid-cols-8 gap-1.5 ${
+                darkMode
+                  ? 'bg-slate-900 border-slate-800'
+                  : 'bg-white border-slate-100'
+              }`}
+            >
+              {floatingCategories.map((cat) => {
+                const IconComp = cat.IconComp;
+                const isSelected =
+                  activeNav.toLowerCase() === cat.id.toLowerCase() ||
+                  (activeNav === 'Semua' && cat.id.toLowerCase() === 'berita utama');
+
+                return (
+                  <button
+                    key={cat.id}
+                    onClick={() => setActiveNav(cat.id)}
+                    className={`flex flex-col lg:flex-row items-center justify-center text-center lg:text-left gap-1.5 lg:gap-2 px-1.5 py-2 lg:px-2.5 lg:py-2.5 rounded-xl transition-all cursor-pointer group ${
                       isSelected
-                        ? 'bg-white/20 text-white ring-1 ring-white/40'
-                        : cat.iconBox
+                        ? `${cat.activeBg} text-white shadow-md`
+                        : darkMode
+                        ? 'hover:bg-slate-800/80 text-slate-200'
+                        : 'hover:bg-slate-50 text-[#0F294A]'
                     }`}
                   >
-                    <IconComp className="w-4 h-4 stroke-[2.2]" />
-                  </div>
-                  <span className="text-[10.5px] sm:text-[11.5px] font-extrabold leading-[1.2] line-clamp-2">
-                    {cat.name}
-                  </span>
-                </button>
-              );
-            })}
+                    <div
+                      className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 transition-transform duration-200 group-hover:scale-105 ${
+                        isSelected
+                          ? 'bg-white/20 text-white ring-1 ring-white/40'
+                          : cat.iconBox
+                      }`}
+                    >
+                      <IconComp className="w-4 h-4 stroke-[2.2]" />
+                    </div>
+                    <span className="text-[10.5px] sm:text-[11.5px] font-extrabold leading-[1.2] line-clamp-2">
+                      {cat.name}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* 3. GRID BERITA 3 KOLOM RESPONSIVE */}
         <section
           id="berita-section"
           className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-6 sm:pt-7 pb-10"
         >
-          {(activeNav !== 'Semua' || searchQuery) && (
+          {((activeNav !== 'Semua' && activeNav.toLowerCase() !== 'berita utama') || searchQuery) && (
             <div className="mb-5 flex items-center justify-between gap-2 bg-blue-50 border border-blue-200 px-3.5 py-2.5 rounded-xl text-slate-900">
               <p className="text-xs font-semibold truncate">
                 Kategori:{' '}
