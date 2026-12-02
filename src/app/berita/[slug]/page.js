@@ -10,10 +10,8 @@ import {
   Share2,
   Calendar,
   MapPin,
-  User,
   Clock,
   Tag,
-  TrendingUp,
   Compass,
   ChevronRight,
   Check,
@@ -33,15 +31,57 @@ const supabase = createClient(
 );
 
 const DEFAULT_CATEGORIES = [
-  { name: 'Berita Utama', color: 'blue' },
-  { name: 'Wisata & Alam', color: 'emerald' },
-  { name: 'Kuliner', color: 'amber' },
-  { name: 'Budaya & Seni', color: 'purple' },
-  { name: 'Ekonomi & UMKM', color: 'cyan' },
-  { name: 'Pemerintahan', color: 'indigo' },
-  { name: 'Olahraga', color: 'rose' },
-  { name: 'Teknologi', color: 'slate' },
+  { name: 'Berita Utama' },
+  { name: 'Wisata & Alam' },
+  { name: 'Kuliner' },
+  { name: 'Budaya & Seni' },
+  { name: 'Ekonomi & UMKM' },
+  { name: 'Pemerintahan' },
+  { name: 'Olahraga' },
+  { name: 'Teknologi' },
 ];
+
+// Fungsi cerdas merapikan teks panjang yang menumpuk menjadi paragraf & subjudul
+function formatSmartArticleContent(rawText) {
+  if (!rawText) return [];
+
+  // 1. Jika sudah ada enter/baris baru dari editor, pisahkan per baris
+  let blocks = rawText
+    .split(/\n+/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  // 2. Jika ternyata teks menumpuk jadi 1 paragraf raksasa (> 500 karakter)
+  if (blocks.length === 1 && blocks[0].length > 500) {
+    const text = blocks[0];
+    // Pisahkan jika ada pola Subjudul Title Case di tengah kalimat (misal: "...pegunungan. Favorit Para Pegowes Sepeda Gunung (Mountain Bike) Selain...")
+    const withSubheadings = text.replace(
+      /([.!?])\s+([A-Z][a-zA-Z0-9\s()/-]{12,75}?)\s+(?=[A-Z][a-z])/g,
+      '$1\n### $2\n'
+    );
+
+    const tempLines = withSubheadings
+      .split('\n')
+      .map((l) => l.trim())
+      .filter(Boolean);
+
+    blocks = [];
+    tempLines.forEach((line) => {
+      if (line.startsWith('### ')) {
+        blocks.push(line);
+      } else {
+        // Pecah paragraf panjang setiap 3 kalimat agar nyaman dibaca di HP & Desktop
+        const sentences = line.match(/[^.!?]+[.!?]+(\s|$)/g) || [line];
+        for (let i = 0; i < sentences.length; i += 3) {
+          const chunk = sentences.slice(i, i + 3).join('').trim();
+          if (chunk) blocks.push(chunk);
+        }
+      }
+    });
+  }
+
+  return blocks;
+}
 
 function ArticleDetailContent() {
   const params = useParams();
@@ -60,7 +100,6 @@ function ArticleDetailContent() {
     async function fetchData() {
       setLoading(true);
 
-      // 1. Ambil artikel berdasarkan slug
       const { data: mainArticle } = await supabase
         .from('articles')
         .select('*')
@@ -70,7 +109,6 @@ function ArticleDetailContent() {
       if (mainArticle) {
         setArticle(mainArticle);
 
-        // 2. Ambil artikel terkait (kategori sama atau terbaru lainnya)
         const { data: related } = await supabase
           .from('articles')
           .select('id, title, slug, image_url, category, created_at, location')
@@ -87,7 +125,6 @@ function ArticleDetailContent() {
         }
       }
 
-      // 3. Ambil daftar kategori dinamis dari database
       const { data: catData } = await supabase
         .from('categories')
         .select('*')
@@ -113,7 +150,7 @@ function ArticleDetailContent() {
         });
         return;
       } catch {
-        // Fallback ke copy link
+        // Fallback copy
       }
     }
     navigator.clipboard.writeText(shareUrl);
@@ -164,10 +201,7 @@ function ArticleDetailContent() {
     );
   }
 
-  const paragraphs = (article.content || '')
-    .split(/\n+/)
-    .map((p) => p.trim())
-    .filter(Boolean);
+  const formattedBlocks = formatSmartArticleContent(article.content);
 
   return (
     <div className={`${poppins.className} min-h-screen bg-slate-50 text-slate-800 flex flex-col`}>
@@ -217,12 +251,11 @@ function ArticleDetailContent() {
         </nav>
       </div>
 
-      {/* Konten Utama 2 Kolom (Kiri: Artikel, Kanan: Sidebar Rubrik & Populer) */}
+      {/* Konten Utama 2 Kolom */}
       <main className="max-w-7xl mx-auto w-full px-4 sm:px-6 lg:px-8 py-4 flex-1">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* KOLOM KIRI (8 Kolom): Isi Berita */}
           <article className="lg:col-span-8 bg-white rounded-3xl border border-slate-200/80 shadow-sm overflow-hidden">
-            {/* Header Artikel */}
             <div className="p-6 sm:p-8 lg:p-10 pb-0">
               <div className="flex flex-wrap items-center gap-2.5 mb-4">
                 <span className="px-3 py-1 rounded-full text-xs font-bold bg-blue-50 text-blue-700 border border-blue-100">
@@ -242,17 +275,15 @@ function ArticleDetailContent() {
 
               {/* Meta Penulis & Waktu */}
               <div className="flex flex-wrap items-center justify-between gap-4 py-4 border-y border-slate-100 text-xs sm:text-sm text-slate-500">
-                <div className="flex flex-wrap items-center gap-4">
-                  <div className="flex items-center gap-2">
-                    <div className="w-8 h-8 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
-                      {(article.author || 'R')[0].toUpperCase()}
-                    </div>
-                    <div>
-                      <p className="font-semibold text-slate-800 leading-none">
-                        {article.author || 'Redaksi Sukabumi'}
-                      </p>
-                      <span className="text-[11px] text-slate-400">Jurnalis Jelajah Sukabumi</span>
-                    </div>
+                <div className="flex items-center gap-2.5">
+                  <div className="w-9 h-9 rounded-full bg-blue-600 text-white flex items-center justify-center font-bold text-xs">
+                    {(article.author || 'R')[0].toUpperCase()}
+                  </div>
+                  <div>
+                    <p className="font-semibold text-slate-800 leading-none">
+                      {article.author || 'Redaksi Sukabumi'}
+                    </p>
+                    <span className="text-[11px] text-slate-400">Jurnalis Jelajah Sukabumi</span>
                   </div>
                 </div>
 
@@ -287,24 +318,33 @@ function ArticleDetailContent() {
               </div>
             )}
 
-            {/* Isi Paragraf Berita */}
-            <div className="p-6 sm:p-8 lg:p-10 space-y-5 text-slate-700 text-base sm:text-[17px] leading-relaxed">
-              {paragraphs.length > 0 ? (
-                paragraphs.map((para, idx) => (
+            {/* Isi Paragraf Berita yang Sudah Dirapikan */}
+            <div className="p-6 sm:p-8 lg:p-10 space-y-5 text-slate-700 text-[15px] sm:text-[17px] leading-[1.85]">
+              {formattedBlocks.map((block, idx) => {
+                if (block.startsWith('### ')) {
+                  return (
+                    <h2
+                      key={idx}
+                      className="text-lg sm:text-xl font-extrabold text-slate-900 pt-3 pb-1 border-l-4 border-blue-600 pl-3.5"
+                    >
+                      {block.replace('### ', '')}
+                    </h2>
+                  );
+                }
+
+                return (
                   <p
                     key={idx}
                     className={
                       idx === 0
-                        ? 'first-letter:text-4xl first-letter:font-extrabold first-letter:text-blue-600 first-letter:mr-1.5 first-letter:float-left'
+                        ? 'first-letter:text-4xl first-letter:font-extrabold first-letter:text-blue-600 first-letter:mr-2 first-letter:float-left first-letter:leading-none'
                         : ''
                     }
                   >
-                    {para}
+                    {block}
                   </p>
-                ))
-              ) : (
-                <p className="whitespace-pre-line">{article.content}</p>
-              )}
+                );
+              })}
 
               {/* Bagian Bawah Artikel: Topik / Tag & Share */}
               <div className="pt-8 mt-8 border-t border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
@@ -340,9 +380,9 @@ function ArticleDetailContent() {
             </div>
           </article>
 
-          {/* KOLOM KANAN (4 Kolom): Sidebar Kategori & Berita Terpopuler */}
+          {/* KOLOM KANAN (4 Kolom): Sidebar Rubrik & Berita Terpopuler */}
           <aside className="lg:col-span-4 space-y-6 lg:sticky lg:top-22">
-            {/* Widget 1: Jelajah Kategori */}
+            {/* Widget 1: Jelajah Rubrik */}
             <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6">
               <div className="flex items-center gap-2.5 mb-4">
                 <div className="w-8 h-8 rounded-xl bg-blue-50 text-blue-600 flex items-center justify-center">
@@ -361,20 +401,20 @@ function ArticleDetailContent() {
                     <Link
                       key={cat.name}
                       href={`/?kategori=${encodeURIComponent(cat.name)}`}
-                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition flex items-center gap-1.5 ${
+                      className={`px-3.5 py-2 rounded-xl text-xs font-semibold transition ${
                         isCurrent
                           ? 'bg-blue-600 text-white shadow-xs'
                           : 'bg-slate-50 hover:bg-blue-50 text-slate-700 hover:text-blue-700 border border-slate-200/70'
                       }`}
                     >
-                      <span>{cat.name}</span>
+                      {cat.name}
                     </Link>
                   );
                 })}
               </div>
             </div>
 
-            {/* Widget 2: Berita Terpopuler / Lainnya */}
+            {/* Widget 2: Bacaan Populer */}
             {popularArticles.length > 0 && (
               <div className="bg-white rounded-3xl border border-slate-200/80 shadow-sm p-6">
                 <div className="flex items-center gap-2.5 mb-5">

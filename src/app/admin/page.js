@@ -29,11 +29,10 @@ import {
   Flame,
   TrendingUp,
   MapPin,
-  Calendar,
-  Image as ImageIcon,
   Sparkles,
   CheckCircle2,
-  X
+  X,
+  Plus
 } from 'lucide-react';
 
 const poppins = Poppins({
@@ -41,6 +40,16 @@ const poppins = Poppins({
   weight: ['400', '500', '600', '700', '800', '900'],
   display: 'swap'
 });
+
+const DEFAULT_CATEGORIES = [
+  'Wisata',
+  'Pemerintahan',
+  'Pendidikan',
+  'Olahraga',
+  'Budaya',
+  'Teknologi',
+  'Ekonomi'
+];
 
 // Warna badge solid unik per kategori (senada dengan halaman publik)
 /** @param {string} category */
@@ -62,7 +71,7 @@ const getCategoryBadgeColor = (category) => {
     case 'Ekonomi':
       return 'bg-amber-600 text-white';
     default:
-      return 'bg-pink-600 text-white';
+      return 'bg-indigo-600 text-white';
   }
 };
 
@@ -117,9 +126,13 @@ export default function AdminPage() {
   const [authError, setAuthError] = useState('');
   const [loggingIn, setLoggingIn] = useState(false);
 
-  // Data Artikel
+  // Data Artikel & Kategori Dinamis
   /** @type {[any[], React.Dispatch<React.SetStateAction<any[]>>]} */
   const [articles, setArticles] = useState([]);
+  const [categories, setCategories] = useState(DEFAULT_CATEGORIES);
+  const [newCategoryInput, setNewCategoryInput] = useState('');
+  const [addingCategory, setAddingCategory] = useState(false);
+
   const [loadingArticles, setLoadingArticles] = useState(false);
   const [adminTab, setAdminTab] = useState('dashboard');
   /** @type {[any, React.Dispatch<React.SetStateAction<any>>]} */
@@ -149,14 +162,20 @@ export default function AdminPage() {
     supabase.auth.getSession().then(({ data: { session } }) => {
       setSession(session);
       setAuthLoading(false);
-      if (session) fetchArticles();
+      if (session) {
+        fetchArticles();
+        fetchCategories();
+      }
     });
 
     const {
       data: { subscription }
     } = supabase.auth.onAuthStateChange((_event, session) => {
       setSession(session);
-      if (session) fetchArticles();
+      if (session) {
+        fetchArticles();
+        fetchCategories();
+      }
     });
 
     return () => subscription.unsubscribe();
@@ -180,6 +199,60 @@ export default function AdminPage() {
     }
     setLoadingArticles(false);
   }
+
+  async function fetchCategories() {
+    const { data, error } = await supabase
+      .from('categories')
+      .select('name')
+      .order('created_at', { ascending: true });
+
+    if (!error && data && data.length > 0) {
+      setCategories(data.map((item) => item.name));
+    }
+  }
+
+  const handleAddCategory = async () => {
+    const trimmed = newCategoryInput.trim();
+    if (!trimmed) return;
+
+    if (categories.some((c) => c.toLowerCase() === trimmed.toLowerCase())) {
+      showNotification(`Kategori "${trimmed}" sudah ada!`);
+      return;
+    }
+
+    setAddingCategory(true);
+    const { error } = await supabase.from('categories').insert([{ name: trimmed }]);
+
+    if (!error) {
+      setNewCategoryInput('');
+      await fetchCategories();
+      setFormData((prev) => ({ ...prev, category: trimmed }));
+      showNotification(`Kategori "${trimmed}" berhasil ditambahkan!`);
+    } else {
+      // Fallback jika tabel categories belum dibuat di Supabase
+      setCategories((prev) => [...prev, trimmed]);
+      setFormData((prev) => ({ ...prev, category: trimmed }));
+      setNewCategoryInput('');
+      showNotification(`Kategori "${trimmed}" ditambahkan!`);
+    }
+    setAddingCategory(false);
+  };
+
+  /** @param {string} catName */
+  const handleDeleteCategory = async (catName) => {
+    if (categories.length <= 1) {
+      showNotification('Minimal harus ada 1 kategori aktif.');
+      return;
+    }
+
+    await supabase.from('categories').delete().eq('name', catName);
+    const updated = categories.filter((c) => c !== catName);
+    setCategories(updated);
+    if (formData.category === catName) {
+      setFormData((prev) => ({ ...prev, category: updated[0] }));
+    }
+    showNotification(`Kategori "${catName}" dihapus.`);
+  };
 
   /** @param {React.FormEvent} e */
   const handleLogin = async (e) => {
@@ -242,7 +315,7 @@ export default function AdminPage() {
     setEditingArticle(null);
     setFormData({
       title: '',
-      category: 'Wisata',
+      category: categories[0] || 'Wisata',
       location: 'Sukabumi, Jawa Barat',
       author: 'Redaksi Sukabumi',
       excerpt: '',
@@ -524,7 +597,7 @@ export default function AdminPage() {
               Hapus Artikel Ini?
             </h3>
             <p className="text-xs text-slate-500 mt-1.5 leading-relaxed">
-              Anda yakin ingin menghapus <strong>"{confirmDeleteItem.title}"</strong>? Tindakan ini tidak dapat dibatalkan.
+              Anda yakin ingin menghapus <strong>&ldquo;{confirmDeleteItem.title}&rdquo;</strong>? Tindakan ini tidak dapat dibatalkan.
             </p>
             <div className="mt-6 flex items-center justify-end gap-2.5">
               <button
@@ -873,13 +946,11 @@ export default function AdminPage() {
                 className="px-4 py-2 rounded-xl text-xs font-bold border border-slate-200 bg-white outline-none"
               >
                 <option value="Semua">Semua Kategori</option>
-                <option value="Wisata">Wisata</option>
-                <option value="Pemerintahan">Pemerintahan</option>
-                <option value="Pendidikan">Pendidikan</option>
-                <option value="Olahraga">Olahraga</option>
-                <option value="Budaya">Budaya</option>
-                <option value="Teknologi">Teknologi</option>
-                <option value="Ekonomi">Ekonomi</option>
+                {categories.map((cat) => (
+                  <option key={cat} value={cat}>
+                    {cat}
+                  </option>
+                ))}
               </select>
             </div>
 
@@ -1177,13 +1248,11 @@ export default function AdminPage() {
                         }
                         className="w-full px-3 py-2.5 rounded-xl border border-slate-200 text-xs font-bold bg-white outline-none"
                       >
-                        <option value="Wisata">Wisata</option>
-                        <option value="Pemerintahan">Pemerintahan</option>
-                        <option value="Pendidikan">Pendidikan</option>
-                        <option value="Olahraga">Olahraga</option>
-                        <option value="Budaya">Budaya</option>
-                        <option value="Teknologi">Teknologi</option>
-                        <option value="Ekonomi">Ekonomi</option>
+                        {categories.map((cat) => (
+                          <option key={cat} value={cat}>
+                            {cat}
+                          </option>
+                        ))}
                       </select>
                     </div>
 
@@ -1201,6 +1270,55 @@ export default function AdminPage() {
                         <option value="Published">Published (Tayang)</option>
                         <option value="Draft">Draft (Simpan Dulu)</option>
                       </select>
+                    </div>
+                  </div>
+
+                  {/* Kelola Kategori Dinamis (Tambah / Hapus Rubrik) */}
+                  <div className="p-3.5 rounded-2xl bg-[#F4F7FB] border border-slate-200/70 space-y-2.5">
+                    <label className="block text-[10px] font-extrabold uppercase tracking-wider text-slate-500">
+                      Kelola Kategori (Tampil di Beranda)
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      <input
+                        type="text"
+                        value={newCategoryInput}
+                        onChange={(e) => setNewCategoryInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter') {
+                            e.preventDefault();
+                            handleAddCategory();
+                          }
+                        }}
+                        placeholder="Nama kategori baru..."
+                        className="flex-1 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-xs outline-none focus:border-[#0B63E5]"
+                      />
+                      <button
+                        type="button"
+                        onClick={handleAddCategory}
+                        disabled={addingCategory || !newCategoryInput.trim()}
+                        className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-[#0B63E5] hover:bg-blue-700 disabled:opacity-50 text-white text-[11px] font-bold cursor-pointer shrink-0"
+                      >
+                        <Plus className="w-3.5 h-3.5" />
+                        Tambah
+                      </button>
+                    </div>
+                    <div className="flex flex-wrap gap-1.5 pt-0.5">
+                      {categories.map((cat) => (
+                        <span
+                          key={cat}
+                          className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white border border-slate-200 text-[11px] font-semibold text-slate-700"
+                        >
+                          {cat}
+                          <button
+                            type="button"
+                            onClick={() => handleDeleteCategory(cat)}
+                            title={`Hapus ${cat}`}
+                            className="text-slate-400 hover:text-rose-600 font-bold ml-0.5 cursor-pointer"
+                          >
+                            ×
+                          </button>
+                        </span>
+                      ))}
                     </div>
                   </div>
 
