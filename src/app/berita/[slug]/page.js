@@ -766,7 +766,7 @@ function ArticleDetailContent() {
               <div className="flex items-center gap-2 pt-1">
                 <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 text-[11px] font-semibold text-amber-300">
                   <Globe className="w-3.5 h-3.5" />
-                  Liputan Tatar Sunda & Geopark Ciletuh
+                  Media Informasi & Pariwisata Sukabumi
                 </span>
               </div>
             </div>
@@ -832,16 +832,39 @@ function ArticleDetailContent() {
                 <li className="flex items-start gap-2.5">
                   <MapPin className="w-4 h-4 text-[#FACC15] shrink-0 mt-0.5" />
                   <span>
-                    Jl. Ahmad Yani, Cikole, Kota Sukabumi, Jawa Barat 43111
+                    Sukabumi - Jawa Barat
                   </span>
                 </li>
                 <li className="flex items-center gap-2.5">
                   <Mail className="w-4 h-4 text-[#FACC15] shrink-0" />
-                  <span>redaksi@jelajahsukabumi.id</span>
+                  <a
+                    href="mailto:redaksi@jelajahsukabumi.id"
+                    className="hover:text-[#FACC15] transition-colors"
+                  >
+                    redaksi@jelajahsukabumi.id
+                  </a>
                 </li>
                 <li className="flex items-center gap-2.5">
-                  <Phone className="w-4 h-4 text-[#FACC15] shrink-0" />
-                  <span>+62 812-3456-7890 (Info Liputan)</span>
+                  <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <a
+                    href="https://wa.me/6285177884220?text=Halo%20Redaksi%20Jelajah%20Sukabumi%2C%20saya%20ingin%20berbagi%20info%20liputan."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-emerald-400 transition-colors underline decoration-emerald-400/50 underline-offset-4"
+                  >
+                    +62 85177884220 (Info Liputan 1)
+                  </a>
+                </li>
+                <li className="flex items-center gap-2.5">
+                  <Phone className="w-4 h-4 text-emerald-400 shrink-0" />
+                  <a
+                    href="https://wa.me/6288901727171?text=Halo%20Redaksi%20Jelajah%20Sukabumi%2C%20saya%20ingin%20menghubungi%20admin."
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="hover:text-emerald-400 transition-colors underline decoration-emerald-400/50 underline-offset-4"
+                  >
+                    +62 88901727171 (Info Liputan 2)
+                  </a>
                 </li>
               </ul>
 
