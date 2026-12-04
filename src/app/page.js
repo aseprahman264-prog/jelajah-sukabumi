@@ -1,7 +1,7 @@
 /* eslint-disable @next/next/no-img-element */
 'use client';
 
-import React, { useState, useEffect, Suspense } from 'react';
+import React, { useState, useEffect, useRef, Suspense } from 'react';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { Poppins } from 'next/font/google';
@@ -27,14 +27,13 @@ import {
   Calendar,
   Eye,
   Flame,
-  Send,
-  Camera,
   Lock,
   Menu,
   X,
   Loader2,
   Compass,
-  Utensils
+  Utensils,
+  BarChart3
 } from 'lucide-react';
 
 const poppins = Poppins({
@@ -170,10 +169,11 @@ function HomeContent() {
   const [activeNav, setActiveNav] = useState(initialCategoryFromUrl);
   const [searchQuery, setSearchQuery] = useState('');
   const [heroIndex, setHeroIndex] = useState(0);
-  const [newsletterEmail, setNewsletterEmail] = useState('');
-  const [newsletterSuccess, setNewsletterSuccess] = useState(false);
+  const [visitStats, setVisitStats] = useState({ today: 0, month: 0, total: 0 });
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [moreDropdownOpen, setMoreDropdownOpen] = useState(false);
+
+  const hasTrackedVisitRef = useRef(false);
 
   useEffect(() => {
     let isMounted = true;
@@ -198,6 +198,17 @@ function HomeContent() {
     }
 
     fetchData();
+
+    if (!hasTrackedVisitRef.current) {
+      hasTrackedVisitRef.current = true;
+      supabase
+        .rpc('track_and_get_visit_stats', { increment_by: 1 })
+        .then(({ data, error }) => {
+          if (isMounted && !error && data) {
+            setVisitStats(data);
+          }
+        });
+    }
 
     return () => {
       isMounted = false;
@@ -253,14 +264,6 @@ function HomeContent() {
   })();
 
   const currentHero = HERO_SLIDES[heroIndex];
-
-  const handleNewsletterSubmit = (e) => {
-    e.preventDefault();
-    if (!newsletterEmail.trim()) return;
-    setNewsletterSuccess(true);
-    setNewsletterEmail('');
-    setTimeout(() => setNewsletterSuccess(false), 4000);
-  };
 
   return (
     <div
@@ -807,7 +810,7 @@ function HomeContent() {
                 ))}
               </div>
 
-              {/* KOLOM KANAN: BERITA TERPOPULER + NEWSLETTER */}
+              {/* KOLOM KANAN: BERITA TERPOPULER + STATISTIK PENGUNJUNG REAL-TIME */}
               <div className="lg:col-span-3 flex flex-col justify-between gap-4">
                 <div
                   className={`rounded-2xl overflow-hidden border shadow-[0_4px_16px_rgba(15,23,42,0.05)] ${
@@ -862,68 +865,49 @@ function HomeContent() {
                   </div>
                 </div>
 
-                {/* Newsletter */}
-                <div
-                  className={`rounded-2xl p-4 border relative overflow-hidden ${
-                    darkMode
-                      ? 'bg-slate-900 border-slate-800'
-                      : 'bg-[#EFF6FF] border-blue-100'
-                  }`}
-                >
-                  <div className="flex items-start justify-between gap-2 mb-3">
-                    <div className="flex items-start gap-2.5">
-                      <div className="w-8 h-8 rounded-full bg-[#0B63E5] text-white flex items-center justify-center shrink-0 mt-0.5 shadow-sm">
-                        <Send className="w-3.5 h-3.5" />
+                {/* Statistik Pengunjung Real-Time */}
+                <div className="bg-gradient-to-br from-[#0F294A] via-[#0B4F9F] to-[#0B63E5] rounded-2xl p-4 text-white shadow-md">
+                  <div className="flex items-center justify-between mb-3">
+                    <div className="flex items-center gap-2">
+                      <div className="w-7 h-7 rounded-lg bg-white/15 flex items-center justify-center">
+                        <BarChart3 className="w-4 h-4 text-[#FACC15]" />
                       </div>
-                      <div>
-                        <h4
-                          className={`text-sm font-extrabold leading-tight ${
-                            darkMode ? 'text-white' : 'text-[#0F294A]'
-                          }`}
-                        >
-                          Berlangganan Newsletter
-                        </h4>
-                        <p
-                          className={`text-[11px] leading-snug mt-0.5 ${
-                            darkMode ? 'text-slate-400' : 'text-slate-600'
-                          }`}
-                        >
-                          Dapatkan update berita terbaru dari Jelajah Sukabumi langsung ke email Anda.
-                        </p>
-                      </div>
+                      <h4 className="font-extrabold text-xs sm:text-sm tracking-wide">
+                        Statistik Pembaca
+                      </h4>
                     </div>
-                    <div className="w-10 h-10 rounded-xl bg-blue-500/15 text-[#0B63E5] flex items-center justify-center shrink-0">
-                      <Camera className="w-5 h-5" />
+                    <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-400/20 text-emerald-300 text-[10px] font-bold">
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                      Live
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-3 gap-1.5 text-center">
+                    <div className="bg-white/10 border border-white/15 rounded-xl p-2">
+                      <p className="text-[10px] text-blue-200 font-semibold">Hari Ini</p>
+                      <p className="text-sm sm:text-base font-black text-[#FACC15] mt-0.5">
+                        {formatViews(visitStats.today)}
+                      </p>
+                    </div>
+
+                    <div className="bg-white/10 border border-white/15 rounded-xl p-2">
+                      <p className="text-[10px] text-blue-200 font-semibold">Bulan Ini</p>
+                      <p className="text-sm sm:text-base font-black text-white mt-0.5">
+                        {formatViews(visitStats.month)}
+                      </p>
+                    </div>
+
+                    <div className="bg-white/10 border border-white/15 rounded-xl p-2">
+                      <p className="text-[10px] text-blue-200 font-semibold">Total</p>
+                      <p className="text-sm sm:text-base font-black text-white mt-0.5">
+                        {formatViews(visitStats.total)}
+                      </p>
                     </div>
                   </div>
 
-                  {newsletterSuccess ? (
-                    <p className="text-xs font-bold text-emerald-600 py-2">
-                      Berhasil berlangganan! Terima kasih.
-                    </p>
-                  ) : (
-                    <form onSubmit={handleNewsletterSubmit} className="flex items-center gap-1.5">
-                      <input
-                        type="email"
-                        required
-                        value={newsletterEmail}
-                        onChange={(e) => setNewsletterEmail(e.target.value)}
-                        placeholder="Masukkan email Anda..."
-                        className={`flex-1 min-w-0 px-3 py-2 rounded-xl text-xs outline-none border ${
-                          darkMode
-                            ? 'bg-slate-800 border-slate-700 text-white'
-                            : 'bg-white border-blue-200/80 text-slate-800'
-                        }`}
-                      />
-                      <button
-                        type="submit"
-                        aria-label="Kirim"
-                        className="w-9 h-9 rounded-xl bg-[#0B63E5] hover:bg-blue-700 text-white flex items-center justify-center shrink-0 shadow-sm cursor-pointer"
-                      >
-                        <Send className="w-3.5 h-3.5" />
-                      </button>
-                    </form>
-                  )}
+                  <p className="text-[10.5px] text-blue-100/85 mt-2.5 text-center">
+                    Real-time berdasarkan kunjungan & klik berita
+                  </p>
                 </div>
               </div>
             </div>

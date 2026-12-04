@@ -26,7 +26,6 @@ import {
   X,
   ZoomIn,
   Mail,
-  Phone,
   Globe
 } from 'lucide-react';
 
@@ -82,10 +81,10 @@ function ArticleDetailContent() {
 
       if (!viewIncrementedRef.current) {
         viewIncrementedRef.current = true;
-        const { data: newViews, error: rpcError } = await supabase.rpc(
-          'increment_article_views',
-          { article_slug: slug }
-        );
+        const [{ data: newViews, error: rpcError }] = await Promise.all([
+          supabase.rpc('increment_article_views', { article_slug: slug }),
+          supabase.rpc('track_and_get_visit_stats', { increment_by: 1 })
+        ]);
 
         if (!rpcError && typeof newViews === 'number') {
           setArticle((prev) => (prev ? { ...prev, views_count: newViews } : prev));
