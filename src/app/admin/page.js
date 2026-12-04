@@ -95,6 +95,7 @@ export default function AdminDashboardPage() {
 
   const fileInputRef = useRef(null);
   const galleryInputRef = useRef(null);
+  const contentTextareaRef = useRef(null);
 
   const [formData, setFormData] = useState({
     title: '',
@@ -271,6 +272,43 @@ export default function AdminDashboardPage() {
       ...prev,
       gallery_images: (prev.gallery_images || []).filter((_, idx) => idx !== indexToRemove)
     }));
+  };
+
+  // Sisipkan tag [FOTO_X] tepat di posisi kursor textarea (atau di akhir teks jika belum diklik)
+  const handleInsertPhotoTag = (index) => {
+    const tagText = `[FOTO_${index + 1}]`;
+    const textarea = contentTextareaRef.current;
+
+    if (textarea && typeof textarea.selectionStart === 'number') {
+      const start = textarea.selectionStart;
+      const end = textarea.selectionEnd;
+      const currentText = formData.content || '';
+      const prefix = start > 0 && currentText[start - 1] !== '\n' ? '\n\n' : '';
+      const suffix = end < currentText.length && currentText[end] !== '\n' ? '\n\n' : '\n';
+      const nextContent =
+        currentText.substring(0, start) +
+        prefix +
+        tagText +
+        suffix +
+        currentText.substring(end);
+
+      setFormData((prev) => ({ ...prev, content: nextContent }));
+      setTimeout(() => {
+        textarea.focus();
+        const cursorPos = start + prefix.length + tagText.length + suffix.length;
+        textarea.setSelectionRange(cursorPos, cursorPos);
+      }, 30);
+    } else {
+      setFormData((prev) => ({
+        ...prev,
+        content: `${prev.content ? `${prev.content}\n\n` : ''}${tagText}\n`
+      }));
+    }
+
+    showToast(
+      'success',
+      `Tag ${tagText} disisipkan! Bisa ditambah keterangan seperti [FOTO_${index + 1}: Keterangan].`
+    );
   };
 
   const handleAddCategory = async (e) => {
@@ -1256,7 +1294,7 @@ export default function AdminDashboardPage() {
         </main>
       </div>
 
-      {/* MODAL TAMBAH / EDIT BERITA (DENGAN UPLOAD BANYAK FOTO GALERI) */}
+      {/* MODAL TAMBAH / EDIT BERITA (DENGAN UPLOAD BANYAK FOTO & SISIP DI TENGAH TEKS) */}
       {isFormModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden my-8">
@@ -1386,12 +1424,12 @@ export default function AdminDashboardPage() {
                 )}
               </div>
 
-              {/* 2. GALERI FOTO TAMBAHAN (BISA UPLOAD BANYAK FOTO SEKALIGUS) */}
+              {/* 2. GALERI FOTO TAMBAHAN (BISA DISISIPKAN DI TENGAH ARTIKEL) */}
               <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200/70 space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#0F294A]">
                     <Images className="w-4 h-4 text-[#0B63E5]" />
-                    <span>Galeri Foto Tambahan (Opsional — Bisa Banyak Foto)</span>
+                    <span>Galeri Foto Tambahan (Bisa Disisipkan di Tengah Teks)</span>
                   </label>
                   <span className="text-[11px] font-bold text-[#0B63E5]">
                     {(formData.gallery_images || []).length} foto
@@ -1445,28 +1483,43 @@ export default function AdminDashboardPage() {
                 </div>
 
                 {(formData.gallery_images || []).length > 0 && (
-                  <div className="grid grid-cols-3 sm:grid-cols-4 gap-2.5 pt-1">
-                    {formData.gallery_images.map((url, idx) => (
-                      <div
-                        key={idx}
-                        className="relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-white group"
-                      >
-                        <img
-                          src={url}
-                          alt={`Galeri ${idx + 1}`}
-                          className="w-full h-full object-cover"
-                        />
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveGalleryImage(idx)}
-                          title="Hapus Foto Ini"
-                          className="absolute top-1 right-1 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow cursor-pointer"
+                  <>
+                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 pt-1">
+                      {formData.gallery_images.map((url, idx) => (
+                        <div
+                          key={idx}
+                          className="relative aspect-[4/3] rounded-xl overflow-hidden border border-slate-200 bg-white group"
                         >
-                          <X className="w-3.5 h-3.5" />
-                        </button>
-                      </div>
-                    ))}
-                  </div>
+                          <img
+                            src={url}
+                            alt={`Galeri ${idx + 1}`}
+                            className="w-full h-full object-cover"
+                          />
+                          <span className="absolute top-1.5 left-1.5 px-2 py-0.5 rounded-md bg-slate-950/75 text-white text-[10px] font-extrabold">
+                            #{idx + 1}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveGalleryImage(idx)}
+                            title="Hapus Foto Ini"
+                            className="absolute top-1.5 right-1.5 w-6 h-6 rounded-full bg-rose-600 text-white flex items-center justify-center shadow cursor-pointer"
+                          >
+                            <X className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleInsertPhotoTag(idx)}
+                            className="absolute bottom-1.5 inset-x-1.5 py-1 rounded-lg bg-[#0B63E5]/95 hover:bg-blue-700 text-white text-[10.5px] font-extrabold text-center shadow cursor-pointer transition"
+                          >
+                            + Sisipkan [FOTO_{idx + 1}]
+                          </button>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-[11px] text-slate-600">
+                      💡 Klik posisi di dalam kolom <strong>Isi Lengkap Berita</strong> di bawah, lalu tekan tombol <strong>+ Sisipkan [FOTO_1]</strong> untuk meletakkan foto tepat di tengah paragraf tersebut.
+                    </p>
+                  </>
                 )}
               </div>
 
@@ -1486,14 +1539,15 @@ export default function AdminDashboardPage() {
 
               <div>
                 <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Isi Lengkap Berita * (Otomatis rata kiri-kanan di halaman pembaca)
+                  Isi Lengkap Berita * (Tulis [FOTO_1] atau [FOTO_1: Keterangan] untuk menyisipkan foto di tengah)
                 </label>
                 <textarea
-                  rows={6}
+                  ref={contentTextareaRef}
+                  rows={7}
                   required
                   value={formData.content}
                   onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                  placeholder="Tulis paragraf berita lengkap di sini..."
+                  placeholder="Tulis paragraf berita lengkap di sini... Gunakan [FOTO_1] di baris baru untuk menampilkan foto ke-1 di tengah berita."
                   className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#0B63E5]"
                 />
               </div>

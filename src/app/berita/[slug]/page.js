@@ -369,43 +369,101 @@ function ArticleDetailContent() {
                   </p>
                 )}
 
-                {/* Isi Paragraf Berita */}
-                <div className="space-y-4 text-[15px] sm:text-base text-slate-700 leading-[1.85] text-justify">
-                  {paragraphs.map((paragraph, index) => (
-                    <p key={index}>{paragraph}</p>
-                  ))}
-                </div>
+                {/* Isi Paragraf Berita + Sisipan Foto di Tengah Artikel */}
+                {(() => {
+                  const usedGalleryIndexes = new Set();
 
-                {/* GALERI FOTO TAMBAHAN (JIKA ADA) */}
-                {galleryList.length > 0 && (
-                  <div className="mt-8 pt-6 border-t border-slate-100">
-                    <div className="flex items-center gap-2 mb-3.5">
-                      <Images className="w-4 h-4 text-[#0B63E5]" />
-                      <h3 className="text-sm sm:text-base font-extrabold text-[#0F294A]">
-                        Galeri Dokumentasi ({galleryList.length} Foto)
-                      </h3>
-                    </div>
-                    <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                      {galleryList.map((imgUrl, idx) => (
-                        <button
-                          key={idx}
-                          type="button"
-                          onClick={() => setLightboxImage(imgUrl)}
-                          className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/70 group cursor-zoom-in"
-                        >
-                          <img
-                            src={imgUrl}
-                            alt={`Dokumentasi ${idx + 1}`}
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                          />
-                          <div className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/25 transition-colors flex items-center justify-center">
-                            <ZoomIn className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                  const renderedBlocks = paragraphs.map((paragraph, index) => {
+                    const trimmed = paragraph.trim();
+                    // Deteksi tag [FOTO_1] atau [FOTO_1: Keterangan foto]
+                    const photoMatch = trimmed.match(/^\[FOTO_(\d+)(?::\s*(.+))?\]$/i);
+
+                    if (photoMatch) {
+                      const photoIdx = parseInt(photoMatch[1], 10) - 1;
+                      const caption = photoMatch[2] || '';
+                      const imgUrl = galleryList[photoIdx];
+
+                      if (imgUrl) {
+                        usedGalleryIndexes.add(photoIdx);
+                        return (
+                          <figure
+                            key={index}
+                            onClick={() => setLightboxImage(imgUrl)}
+                            className="my-7 rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-50 shadow-xs group cursor-zoom-in"
+                          >
+                            <div className="relative aspect-[16/9] overflow-hidden">
+                              <img
+                                src={imgUrl}
+                                alt={caption || `Dokumentasi ${photoIdx + 1}`}
+                                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                              />
+                              <span className="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-slate-950/65 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                                <ZoomIn className="w-3.5 h-3.5" />
+                                Perbesar Foto
+                              </span>
+                            </div>
+                            {caption && (
+                              <figcaption className="px-4 py-2.5 text-xs text-slate-600 font-medium bg-slate-50 border-t border-slate-100 text-center">
+                                {caption}
+                              </figcaption>
+                            )}
+                          </figure>
+                        );
+                      }
+                      return null;
+                    }
+
+                    return (
+                      <p
+                        key={index}
+                        className="text-[15px] sm:text-base text-slate-700 leading-[1.85] text-justify"
+                      >
+                        {paragraph}
+                      </p>
+                    );
+                  });
+
+                  // Sisa foto galeri yang belum disisipkan di tengah paragraf
+                  const remainingGallery = galleryList
+                    .map((url, idx) => ({ url, idx }))
+                    .filter((item) => !usedGalleryIndexes.has(item.idx));
+
+                  return (
+                    <>
+                      <div className="space-y-4">{renderedBlocks}</div>
+
+                      {remainingGallery.length > 0 && (
+                        <div className="mt-8 pt-6 border-t border-slate-100">
+                          <div className="flex items-center gap-2 mb-3.5">
+                            <Images className="w-4 h-4 text-[#0B63E5]" />
+                            <h3 className="text-sm sm:text-base font-extrabold text-[#0F294A]">
+                              Galeri Dokumentasi ({remainingGallery.length} Foto)
+                            </h3>
                           </div>
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                            {remainingGallery.map(({ url, idx }) => (
+                              <button
+                                key={idx}
+                                type="button"
+                                onClick={() => setLightboxImage(url)}
+                                className="relative aspect-[4/3] rounded-2xl overflow-hidden bg-slate-100 border border-slate-200/70 group cursor-zoom-in"
+                              >
+                                <img
+                                  src={url}
+                                  alt={`Dokumentasi ${idx + 1}`}
+                                  className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
+                                />
+                                <div className="absolute inset-0 bg-slate-950/0 group-hover:bg-slate-950/25 transition-colors flex items-center justify-center">
+                                  <ZoomIn className="w-5 h-5 text-white opacity-0 group-hover:opacity-100 transition-opacity" />
+                                </div>
+                              </button>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </>
+                  );
+                })()}
 
                 {/* Footer Artikel */}
                 <div className="mt-8 pt-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
