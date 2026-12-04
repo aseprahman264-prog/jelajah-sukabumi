@@ -216,13 +216,13 @@ function ArticleDetailContent() {
     ? article.gallery_images.filter((url) => url && url.trim() !== '')
     : [];
 
-  const paragraphs = (article.content || '')
-    .split('\n')
-    .filter((p) => p.trim() !== '');
+  const rawContent = article.content || '';
+  const isHtmlContent = /<[a-z][\s\S]*>/i.test(rawContent);
 
+  const plainTextForCount = rawContent.replace(/<[^>]*>/g, ' ');
   const estimatedReadMinutes = Math.max(
     1,
-    Math.ceil((article.content || '').split(/\s+/).length / 200)
+    Math.ceil(plainTextForCount.trim().split(/\s+/).length / 200)
   );
 
   return (
@@ -323,7 +323,9 @@ function ArticleDetailContent() {
                       />
                     </div>
                     <div>
-                      <p className="font-bold text-slate-900">Redaksi Sukabumi</p>
+                      <p className="font-bold text-slate-900">
+                        {article.published_by || 'Redaksi Sukabumi'}
+                      </p>
                       <p className="text-[11px] text-slate-500">
                         Jurnalis Jelajah Sukabumi
                       </p>
@@ -346,7 +348,7 @@ function ArticleDetailContent() {
                   </div>
                 </div>
 
-                {/* Gambar Sampul Utama (Klik untuk perbesar) */}
+                {/* Gambar Sampul Utama */}
                 <div
                   onClick={() => setLightboxImage(article.image_url)}
                   className="relative aspect-[16/9] rounded-2xl overflow-hidden bg-slate-100 mb-7 shadow-sm group cursor-zoom-in"
@@ -369,68 +371,104 @@ function ArticleDetailContent() {
                   </p>
                 )}
 
-                {/* Isi Paragraf Berita + Sisipan Foto di Tengah Artikel */}
+                {/* Isi Berita (Mendukung Rich Text Bold/Italic/List + Sisipan [FOTO_1]) */}
                 {(() => {
                   const usedGalleryIndexes = new Set();
 
-                  const renderedBlocks = paragraphs.map((paragraph, index) => {
-                    const trimmed = paragraph.trim();
-                    // Deteksi tag [FOTO_1] atau [FOTO_1: Keterangan foto]
-                    const photoMatch = trimmed.match(/^\[FOTO_(\d+)(?::\s*(.+))?\]$/i);
-
-                    if (photoMatch) {
-                      const photoIdx = parseInt(photoMatch[1], 10) - 1;
-                      const caption = photoMatch[2] || '';
-                      const imgUrl = galleryList[photoIdx];
-
-                      if (imgUrl) {
-                        usedGalleryIndexes.add(photoIdx);
-                        return (
-                          <figure
-                            key={index}
-                            onClick={() => setLightboxImage(imgUrl)}
-                            className="my-7 rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-50 shadow-xs group cursor-zoom-in"
-                          >
-                            <div className="relative aspect-[16/9] overflow-hidden">
-                              <img
-                                src={imgUrl}
-                                alt={caption || `Dokumentasi ${photoIdx + 1}`}
-                                className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
-                              />
-                              <span className="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-slate-950/65 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
-                                <ZoomIn className="w-3.5 h-3.5" />
-                                Perbesar Foto
-                              </span>
-                            </div>
-                            {caption && (
-                              <figcaption className="px-4 py-2.5 text-xs text-slate-600 font-medium bg-slate-50 border-t border-slate-100 text-center">
-                                {caption}
-                              </figcaption>
-                            )}
-                          </figure>
-                        );
-                      }
-                      return null;
-                    }
-
+                  const renderPhotoFigure = (photoIdx, caption, key) => {
+                    const imgUrl = galleryList[photoIdx];
+                    if (!imgUrl) return null;
+                    usedGalleryIndexes.add(photoIdx);
                     return (
-                      <p
-                        key={index}
-                        className="text-[15px] sm:text-base text-slate-700 leading-[1.85] text-justify"
+                      <figure
+                        key={key}
+                        onClick={() => setLightboxImage(imgUrl)}
+                        className="my-7 rounded-2xl overflow-hidden border border-slate-200/80 bg-slate-50 shadow-xs group cursor-zoom-in"
                       >
-                        {paragraph}
-                      </p>
+                        <div className="relative aspect-[16/9] overflow-hidden">
+                          <img
+                            src={imgUrl}
+                            alt={caption || `Dokumentasi ${photoIdx + 1}`}
+                            className="w-full h-full object-cover group-hover:scale-[1.02] transition-transform duration-300"
+                          />
+                          <span className="absolute bottom-3 right-3 px-3 py-1.5 rounded-full bg-slate-950/65 text-white text-[11px] font-semibold inline-flex items-center gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
+                            <ZoomIn className="w-3.5 h-3.5" />
+                            Perbesar Foto
+                          </span>
+                        </div>
+                        {caption && (
+                          <figcaption className="px-4 py-2.5 text-xs text-slate-600 font-medium bg-slate-50 border-t border-slate-100 text-center">
+                            {caption}
+                          </figcaption>
+                        )}
+                      </figure>
                     );
-                  });
+                  };
 
-                  // Sisa foto galeri yang belum disisipkan di tengah paragraf
+                  let renderedContent;
+
+                  if (isHtmlContent) {
+                    const segments = rawContent.split(/(\[FOTO_\d+(?::\s*[^\]]+)?\])/gi);
+                    renderedContent = (
+                      <div className="space-y-4">
+                        {segments.map((seg, idx) => {
+                          const match = seg.trim().match(/^\[FOTO_(\d+)(?::\s*(.+))?\]$/i);
+                          if (match) {
+                            const photoIdx = parseInt(match[1], 10) - 1;
+                            const caption = match[2] || '';
+                            return renderPhotoFigure(photoIdx, caption, `photo-${idx}`);
+                          }
+                          const cleanedHtml = seg
+                            .replace(/<p>\s*<\/p>/gi, '')
+                            .trim();
+                          if (!cleanedHtml) return null;
+                          return (
+                            <div
+                              key={`html-${idx}`}
+                              dangerouslySetInnerHTML={{ __html: cleanedHtml }}
+                              className="text-[15px] sm:text-base text-slate-700 leading-[1.85] text-justify space-y-4 [&_p]:mb-4 [&_h2]:text-xl [&_h2]:font-extrabold [&_h2]:text-[#0F294A] [&_h2]:mt-6 [&_h2]:mb-2 [&_h3]:text-lg [&_h3]:font-extrabold [&_h3]:text-[#0F294A] [&_h3]:mt-5 [&_h3]:mb-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:space-y-1.5 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:space-y-1.5 [&_blockquote]:border-l-4 [&_blockquote]:border-[#0B63E5] [&_blockquote]:bg-slate-50 [&_blockquote]:py-2.5 [&_blockquote]:px-4 [&_blockquote]:rounded-r-xl [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_strong]:font-extrabold [&_strong]:text-slate-900 [&_b]:font-extrabold [&_b]:text-slate-900"
+                            />
+                          );
+                        })}
+                      </div>
+                    );
+                  } else {
+                    const paragraphs = rawContent
+                      .split('\n')
+                      .filter((p) => p.trim() !== '');
+
+                    renderedContent = (
+                      <div className="space-y-4">
+                        {paragraphs.map((paragraph, index) => {
+                          const trimmed = paragraph.trim();
+                          const photoMatch = trimmed.match(
+                            /^\[FOTO_(\d+)(?::\s*(.+))?\]$/i
+                          );
+                          if (photoMatch) {
+                            const photoIdx = parseInt(photoMatch[1], 10) - 1;
+                            const caption = photoMatch[2] || '';
+                            return renderPhotoFigure(photoIdx, caption, `p-photo-${index}`);
+                          }
+                          return (
+                            <p
+                              key={index}
+                              className="text-[15px] sm:text-base text-slate-700 leading-[1.85] text-justify"
+                            >
+                              {paragraph}
+                            </p>
+                          );
+                        })}
+                      </div>
+                    );
+                  }
+
                   const remainingGallery = galleryList
                     .map((url, idx) => ({ url, idx }))
                     .filter((item) => !usedGalleryIndexes.has(item.idx));
 
                   return (
                     <>
-                      <div className="space-y-4">{renderedBlocks}</div>
+                      {renderedContent}
 
                       {remainingGallery.length > 0 && (
                         <div className="mt-8 pt-6 border-t border-slate-100">
@@ -465,22 +503,45 @@ function ArticleDetailContent() {
                   );
                 })()}
 
-                {/* Footer Artikel */}
-                <div className="mt-8 pt-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex items-center gap-2 text-xs text-slate-500">
-                    <Tag className="w-4 h-4 text-[#0B63E5]" />
-                    <span>Topik:</span>
-                    <Link
-                      href={`/?kategori=${encodeURIComponent(article.category)}`}
-                      className="px-3 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-[#0B63E5] font-bold text-slate-700 transition"
-                    >
-                      #{article.category}
-                    </Link>
+                {/* Footer Artikel: Topik Hashtag, Dipublikasikan oleh, Narasumber & Tombol Bagikan */}
+                <div className="mt-8 pt-6 border-t border-slate-100 flex flex-wrap items-center justify-between gap-4">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-slate-600">
+                    <div className="flex items-center gap-2">
+                      <Tag className="w-4 h-4 text-[#0B63E5]" />
+                      <span className="text-slate-500">Topik:</span>
+                      <Link
+                        href={`/?kategori=${encodeURIComponent(article.category)}`}
+                        className="px-3 py-1 rounded-full bg-slate-100 hover:bg-blue-50 hover:text-[#0B63E5] font-bold text-slate-700 transition"
+                      >
+                        #{article.category}
+                      </Link>
+                    </div>
+
+                    <span className="hidden sm:inline text-slate-300">•</span>
+
+                    <div>
+                      <span className="text-slate-500">Dipublikasikan oleh : </span>
+                      <span className="font-bold text-[#0F294A]">
+                        {article.published_by || 'Redaksi Jelajah Sukabumi'}
+                      </span>
+                    </div>
+
+                    {article.source_person && (
+                      <>
+                        <span className="hidden sm:inline text-slate-300">•</span>
+                        <div>
+                          <span className="text-slate-500">Narasumber : </span>
+                          <span className="font-bold text-[#0F294A]">
+                            {article.source_person}
+                          </span>
+                        </div>
+                      </>
+                    )}
                   </div>
 
                   <button
                     onClick={handleCopyLink}
-                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#0B63E5] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer"
+                    className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#0B63E5] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition cursor-pointer shrink-0"
                   >
                     <Share2 className="w-3.5 h-3.5" />
                     {copied ? 'Link Berhasil Disalin!' : 'Bagikan Artikel Ini'}

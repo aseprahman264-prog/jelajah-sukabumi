@@ -32,7 +32,21 @@ import {
   FolderPlus,
   Images,
   BarChart3,
-  Award
+  Award,
+  UserCheck,
+  Users,
+  Bold,
+  Italic,
+  Underline,
+  List,
+  ListOrdered,
+  AlignLeft,
+  AlignCenter,
+  AlignRight,
+  AlignJustify,
+  Heading2,
+  Quote,
+  RemoveFormatting
 } from 'lucide-react';
 
 const poppins = Poppins({
@@ -67,6 +81,17 @@ function BrandLogo({ light = false }) {
   );
 }
 
+// Konversi konten teks lama (plain text) ke HTML saat dibuka di editor Word-style
+function normalizeContentToHtml(raw) {
+  if (!raw) return '';
+  if (/<[a-z][\s\S]*>/i.test(raw)) return raw;
+  return raw
+    .split('\n')
+    .filter((line) => line.trim() !== '')
+    .map((line) => `<p>${line}</p>`)
+    .join('');
+}
+
 export default function AdminDashboardPage() {
   const [session, setSession] = useState(null);
   const [authLoading, setAuthLoading] = useState(true);
@@ -95,12 +120,14 @@ export default function AdminDashboardPage() {
 
   const fileInputRef = useRef(null);
   const galleryInputRef = useRef(null);
-  const contentTextareaRef = useRef(null);
+  const editorRef = useRef(null);
 
   const [formData, setFormData] = useState({
     title: '',
     category: '',
     location: '',
+    published_by: 'Redaksi Jelajah Sukabumi',
+    source_person: '',
     image_url: '',
     gallery_images: [],
     excerpt: '',
@@ -109,6 +136,14 @@ export default function AdminDashboardPage() {
     featured: false,
     popular_rank: ''
   });
+
+  // Sinkronkan isi editor visual setiap kali modal dibuka
+  useEffect(() => {
+    if (isFormModalOpen && editorRef.current) {
+      editorRef.current.innerHTML = normalizeContentToHtml(formData.content);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isFormModalOpen, editingArticle]);
 
   const showToast = useCallback((type, text) => {
     setToast({ type, text });
@@ -199,6 +234,25 @@ export default function AdminDashboardPage() {
     setSession(null);
   };
 
+  // Perintah format teks ala Microsoft Word
+  const applyEditorCommand = (command, value = null) => {
+    if (!editorRef.current) return;
+    editorRef.current.focus();
+    document.execCommand(command, false, value);
+    setFormData((prev) => ({
+      ...prev,
+      content: editorRef.current?.innerHTML || ''
+    }));
+  };
+
+  const handleEditorInput = () => {
+    if (!editorRef.current) return;
+    setFormData((prev) => ({
+      ...prev,
+      content: editorRef.current.innerHTML
+    }));
+  };
+
   const uploadSingleFileToStorage = async (file) => {
     const fileExt = file.name.split('.').pop();
     const fileName = `${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${fileExt}`;
@@ -217,7 +271,6 @@ export default function AdminDashboardPage() {
     return publicUrlData.publicUrl;
   };
 
-  // Upload Foto Utama
   const handleImageUpload = async (e) => {
     const file = e.target.files?.[0];
     if (!file) return;
@@ -235,7 +288,6 @@ export default function AdminDashboardPage() {
     }
   };
 
-  // Upload Banyak Foto Galeri Sekaligus
   const handleMultipleGalleryUpload = async (e) => {
     const files = Array.from(e.target.files || []);
     if (files.length === 0) return;
@@ -274,35 +326,32 @@ export default function AdminDashboardPage() {
     }));
   };
 
-  // Sisipkan tag [FOTO_X] tepat di posisi kursor textarea (atau di akhir teks jika belum diklik)
+  // Sisipkan tag [FOTO_X] di posisi kursor editor
   const handleInsertPhotoTag = (index) => {
     const tagText = `[FOTO_${index + 1}]`;
-    const textarea = contentTextareaRef.current;
+    const editor = editorRef.current;
 
-    if (textarea && typeof textarea.selectionStart === 'number') {
-      const start = textarea.selectionStart;
-      const end = textarea.selectionEnd;
-      const currentText = formData.content || '';
-      const prefix = start > 0 && currentText[start - 1] !== '\n' ? '\n\n' : '';
-      const suffix = end < currentText.length && currentText[end] !== '\n' ? '\n\n' : '\n';
-      const nextContent =
-        currentText.substring(0, start) +
-        prefix +
-        tagText +
-        suffix +
-        currentText.substring(end);
-
-      setFormData((prev) => ({ ...prev, content: nextContent }));
-      setTimeout(() => {
-        textarea.focus();
-        const cursorPos = start + prefix.length + tagText.length + suffix.length;
-        textarea.setSelectionRange(cursorPos, cursorPos);
-      }, 30);
-    } else {
-      setFormData((prev) => ({
-        ...prev,
-        content: `${prev.content ? `${prev.content}\n\n` : ''}${tagText}\n`
-      }));
+    if (editor) {
+      editor.focus();
+      const selection = window.getSelection();
+      if (
+        selection &&
+        selection.rangeCount > 0 &&
+        editor.contains(selection.anchorNode)
+      ) {
+        const range = selection.getRangeAt(0);
+        range.deleteContents();
+        const p = document.createElement('p');
+        p.textContent = tagText;
+        range.insertNode(p);
+        range.setStartAfter(p);
+        range.collapse(true);
+        selection.removeAllRanges();
+        selection.addRange(range);
+      } else {
+        editor.innerHTML += `<p>${tagText}</p><p><br></p>`;
+      }
+      setFormData((prev) => ({ ...prev, content: editor.innerHTML }));
     }
 
     showToast(
@@ -356,6 +405,8 @@ export default function AdminDashboardPage() {
       title: '',
       category: categories[0].name,
       location: 'Sukabumi',
+      published_by: 'Redaksi Jelajah Sukabumi',
+      source_person: '',
       image_url: '',
       gallery_images: [],
       excerpt: '',
@@ -374,6 +425,8 @@ export default function AdminDashboardPage() {
       title: article.title || '',
       category: article.category || (categories[0]?.name || ''),
       location: article.location || '',
+      published_by: article.published_by || 'Redaksi Jelajah Sukabumi',
+      source_person: article.source_person || '',
       image_url: article.image_url || '',
       gallery_images: Array.isArray(article.gallery_images) ? article.gallery_images : [],
       excerpt: article.excerpt || '',
@@ -391,6 +444,19 @@ export default function AdminDashboardPage() {
       showToast('error', 'Silakan upload atau masukkan URL foto sampul berita!');
       return;
     }
+
+    const latestHtml = editorRef.current
+      ? editorRef.current.innerHTML.trim()
+      : formData.content.trim();
+    const plainTextCheck = editorRef.current
+      ? editorRef.current.innerText.trim()
+      : latestHtml.replace(/<[^>]*>/g, '').trim();
+
+    if (!plainTextCheck) {
+      showToast('error', 'Isi lengkap berita tidak boleh kosong!');
+      return;
+    }
+
     setIsSubmitting(true);
 
     const payload = {
@@ -400,10 +466,12 @@ export default function AdminDashboardPage() {
         : `${slugify(formData.title)}-${Math.floor(100 + Math.random() * 900)}`,
       category: formData.category,
       location: formData.location.trim(),
+      published_by: formData.published_by.trim() || 'Redaksi Jelajah Sukabumi',
+      source_person: formData.source_person.trim() || null,
       image_url: formData.image_url.trim(),
       gallery_images: formData.gallery_images || [],
       excerpt: formData.excerpt.trim(),
-      content: formData.content.trim(),
+      content: latestHtml,
       status: formData.status,
       featured: formData.featured,
       popular_rank: formData.popular_rank ? Number(formData.popular_rank) : null
@@ -566,7 +634,6 @@ export default function AdminDashboardPage() {
   const publishedCount = articles.filter((a) => a.status === 'Published').length;
   const featuredArticle = articles.find((a) => a.featured);
 
-  // Kalkulasi Statistik Pembaca per Kategori untuk Grafik
   const categoryChartData = (() => {
     const statsMap = {};
 
@@ -680,7 +747,6 @@ export default function AdminDashboardPage() {
         </div>
 
         <div className="p-4 border-t border-white/10 space-y-3">
-          {/* Avatar Logo menggantikan huruf "A" */}
           <div className="flex items-center gap-2.5 px-2">
             <div className="w-9 h-9 rounded-full bg-white p-1 flex items-center justify-center shrink-0 shadow-xs">
               <img
@@ -1294,10 +1360,10 @@ export default function AdminDashboardPage() {
         </main>
       </div>
 
-      {/* MODAL TAMBAH / EDIT BERITA (DENGAN UPLOAD BANYAK FOTO & SISIP DI TENGAH TEKS) */}
+      {/* MODAL TAMBAH / EDIT BERITA */}
       {isFormModalOpen && (
         <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white rounded-3xl w-full max-w-2xl shadow-2xl overflow-hidden my-8">
+          <div className="bg-white rounded-3xl w-full max-w-3xl shadow-2xl overflow-hidden my-8">
             <div className="px-6 py-4 bg-[#0F294A] text-white flex items-center justify-between">
               <h3 className="font-extrabold text-base">
                 {editingArticle ? 'Edit Berita' : 'Tulis & Terbitkan Berita Baru'}
@@ -1365,6 +1431,45 @@ export default function AdminDashboardPage() {
                 </div>
               </div>
 
+              {/* DIPUBLIKASIKAN OLEH & NARASUMBER */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Dipublikasikan Oleh
+                  </label>
+                  <div className="relative">
+                    <UserCheck className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={formData.published_by}
+                      onChange={(e) =>
+                        setFormData({ ...formData, published_by: e.target.value })
+                      }
+                      placeholder="Contoh: Redaksi Jelajah Sukabumi"
+                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#0B63E5]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1">
+                    Narasumber (Opsional)
+                  </label>
+                  <div className="relative">
+                    <Users className="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2" />
+                    <input
+                      type="text"
+                      value={formData.source_person}
+                      onChange={(e) =>
+                        setFormData({ ...formData, source_person: e.target.value })
+                      }
+                      placeholder="Contoh: Dinas Pariwisata Kab. Sukabumi"
+                      className="w-full pl-9 pr-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#0B63E5]"
+                    />
+                  </div>
+                </div>
+              </div>
+
               {/* 1. FOTO SAMPUL UTAMA */}
               <div className="p-4 rounded-2xl bg-slate-50 border border-slate-200/80 space-y-2.5">
                 <label className="block text-xs font-bold text-slate-700">
@@ -1424,7 +1529,7 @@ export default function AdminDashboardPage() {
                 )}
               </div>
 
-              {/* 2. GALERI FOTO TAMBAHAN (BISA DISISIPKAN DI TENGAH ARTIKEL) */}
+              {/* 2. GALERI FOTO TAMBAHAN */}
               <div className="p-4 rounded-2xl bg-blue-50/60 border border-blue-200/70 space-y-3">
                 <div className="flex items-center justify-between">
                   <label className="flex items-center gap-1.5 text-xs font-extrabold text-[#0F294A]">
@@ -1537,19 +1642,152 @@ export default function AdminDashboardPage() {
                 />
               </div>
 
+              {/* EDITOR ISI LENGKAP BERITA ALA WORD */}
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Isi Lengkap Berita * (Tulis [FOTO_1] atau [FOTO_1: Keterangan] untuk menyisipkan foto di tengah)
-                </label>
-                <textarea
-                  ref={contentTextareaRef}
-                  rows={7}
-                  required
-                  value={formData.content}
-                  onChange={(e) => setFormData({ ...formData, content: e.target.value })}
-                  placeholder="Tulis paragraf berita lengkap di sini... Gunakan [FOTO_1] di baris baru untuk menampilkan foto ke-1 di tengah berita."
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm outline-none focus:border-[#0B63E5]"
-                />
+                <div className="flex items-center justify-between mb-1.5">
+                  <label className="block text-xs font-bold text-slate-700">
+                    Isi Lengkap Berita * (Editor Format Word)
+                  </label>
+                  <span className="text-[11px] text-slate-400">
+                    Shortcut: Ctrl+B (Tebal), Ctrl+I (Miring), Ctrl+U (Garis Bawah)
+                  </span>
+                </div>
+
+                <div className="rounded-2xl border border-slate-200 overflow-hidden bg-white focus-within:border-[#0B63E5]">
+                  {/* Toolbar ala Word */}
+                  <div className="flex flex-wrap items-center gap-1 p-2 bg-slate-50 border-b border-slate-200">
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('bold')}
+                      title="Tebal / Bold (Ctrl+B)"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <Bold className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('italic')}
+                      title="Miring / Italic (Ctrl+I)"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <Italic className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('underline')}
+                      title="Garis Bawah / Underline (Ctrl+U)"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <Underline className="w-4 h-4" />
+                    </button>
+
+                    <span className="w-px h-5 bg-slate-200 mx-1" />
+
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('formatBlock', 'H3')}
+                      title="Subjudul / Heading"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <Heading2 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('formatBlock', 'BLOCKQUOTE')}
+                      title="Kutipan / Quote"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <Quote className="w-4 h-4" />
+                    </button>
+
+                    <span className="w-px h-5 bg-slate-200 mx-1" />
+
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('insertUnorderedList')}
+                      title="Daftar Poin (Bullet List)"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <List className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('insertOrderedList')}
+                      title="Daftar Bernomor (Numbered List)"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <ListOrdered className="w-4 h-4" />
+                    </button>
+
+                    <span className="w-px h-5 bg-slate-200 mx-1" />
+
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('justifyLeft')}
+                      title="Rata Kiri"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <AlignLeft className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('justifyCenter')}
+                      title="Rata Tengah"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <AlignCenter className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('justifyRight')}
+                      title="Rata Kanan"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <AlignRight className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('justifyFull')}
+                      title="Rata Kiri-Kanan (Justify)"
+                      className="p-2 rounded-lg hover:bg-white hover:text-[#0B63E5] text-slate-700 transition cursor-pointer"
+                    >
+                      <AlignJustify className="w-4 h-4" />
+                    </button>
+
+                    <span className="w-px h-5 bg-slate-200 mx-1" />
+
+                    <button
+                      type="button"
+                      onMouseDown={(e) => e.preventDefault()}
+                      onClick={() => applyEditorCommand('removeFormat')}
+                      title="Hapus Format Teks"
+                      className="p-2 rounded-lg hover:bg-rose-50 hover:text-rose-600 text-slate-500 transition cursor-pointer"
+                    >
+                      <RemoveFormatting className="w-4 h-4" />
+                    </button>
+                  </div>
+
+                  {/* Area Tulis WYSIWYG */}
+                  <div
+                    ref={editorRef}
+                    contentEditable
+                    suppressContentEditableWarning
+                    onInput={handleEditorInput}
+                    data-placeholder="Tulis paragraf berita lengkap di sini... Blok teks lalu tekan Bold / Italic di atas. Gunakan [FOTO_1] di baris baru untuk menampilkan foto ke-1 di tengah berita."
+                    className="min-h-[220px] max-h-[380px] overflow-y-auto px-4 py-3 text-sm text-slate-800 leading-relaxed outline-none empty:before:content-[attr(data-placeholder)] empty:before:text-slate-400 [&_h3]:text-lg [&_h3]:font-extrabold [&_h3]:text-[#0F294A] [&_h3]:my-2 [&_ul]:list-disc [&_ul]:pl-6 [&_ul]:my-2 [&_ol]:list-decimal [&_ol]:pl-6 [&_ol]:my-2 [&_blockquote]:border-l-4 [&_blockquote]:border-[#0B63E5] [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:text-slate-600 [&_blockquote]:my-2"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 p-4 rounded-2xl bg-slate-50 border border-slate-200/70">
